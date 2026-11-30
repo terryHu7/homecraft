@@ -16,7 +16,7 @@
 
 ## A personal website as a 3D world
 
-I've always enjoyed building and customizing websites, but even after trying one template after another, I still felt constrained.
+Honestly, traditional personal blogs all look the same.
 
 Inspired by Minecraft, The Matrix and the metaverse, I used AI to turn my personal website from a 2D page into a 3D world.
 
