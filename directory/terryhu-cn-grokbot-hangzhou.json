@@ -1,0 +1,17 @@
+{
+  "name": {
+    "zh": "Grok Bot 杭州站",
+    "en": "Grok Bot Hangzhou Meetup"
+  },
+  "url": "https://terryhu.cn/grokbot/hangzhou",
+  "owner": "Terry",
+  "lang": [
+    "zh",
+    "en"
+  ],
+  "intro": "Grok Bot Hangzhou Meetup (Nov 29, 2026) — explore the venue and revisit the talks.",
+  "logo": "https://terryhu.cn/grokbot/hangzhou/assets/logo.png",
+  "preview": "https://terryhu.cn/grokbot/hangzhou/assets/og.jpg",
+  "homecraft": true,
+  "added": "2026-12-02"
+}
