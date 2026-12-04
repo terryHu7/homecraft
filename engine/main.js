@@ -29,6 +29,7 @@ import { createPortal, arrival, visitWorld, isTravelling, placePortalControls } 
 import { wornSkin } from './traveller.js';
 import { createWorldList } from './ui/worlds.js';
 import { createPhotoStudio } from './ui/photo.js';
+import { createCharacters } from './world/characters.js';
 import { setLoadingProgress as progress, finishLoading, hideLoading } from './ui/loading.js';
 import { mountHud } from './hud.js';
 import { loadPlugins } from './plugins.js';
@@ -828,13 +829,16 @@ async function boot() {
   });
 
   // ---------- Plugins ----------
+  const characters = createCharacters({ scene: stage.scene, player: avatar.character, isPlayerVisible: () => !rig.firstPerson && rig.gazeAmount < 0.7 });
   plugins = pluginLoader.createHost({
     stage, world, nav, player, avatar, rig, sound, portal, weather, quality, config,
+    photo: photoStudio.available ? photoStudio : null,
+    characters,
     actions: { go, navigate, openPage, closePage, openPortal, visitWorld, depart, setWeatherMode, setTimeMode, getWeatherMode: () => weatherMode, getTimeMode: () => timeMode },
     ui: { corner: $('#corner'), hotbar, hud: $('#hud'), addDockButton: addPluginDockButton, icon, onLang, t, getLang: () => lang, minimap },
   });
   plugins.start();
-  addEventListener('pagehide', event => { if (!event.persisted) plugins.dispose(); });
+  addEventListener('pagehide', event => { if (!event.persisted) { photoStudio.dispose(); plugins.dispose(); } });
 
   // ---------- Input ----------
   const isBlocked = () => minimap.isBigOpen() || panel.open || weatherMenuOpen() || isTravelling() || !!portal?.busy || photoStudio.isOpen() || plugins.hasBlockingOverlay();
@@ -1070,7 +1074,7 @@ async function boot() {
   addEventListener('resize', () => stage.resize());
   // Handy when poking at it from the console.
   window.__home = {
-    stage, world, player, avatar, rig, nav, pets, cat, dog, extras, plugins, portal, worn, atmosphere, weatherFx, pool, weather, config, stats, setWeatherMode, getWeatherMode: () => weatherMode, setTimeMode, getTimeMode: () => timeMode, navigate, openPage, openPortal, go, setMood, photo: photoStudio,
+    stage, world, player, avatar, characters, rig, nav, pets, cat, dog, extras, plugins, portal, worn, atmosphere, weatherFx, pool, weather, config, stats, setWeatherMode, getWeatherMode: () => weatherMode, setTimeMode, getTimeMode: () => timeMode, navigate, openPage, openPortal, go, setMood, photo: photoStudio,
     teleport(x, z) { player.teleport(x, z); rig.recenter(player); },
     project(x, y, z) {
       const v = new THREE.Vector3(x, y, z).project(stage.camera);

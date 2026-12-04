@@ -1367,6 +1367,33 @@ body.photo-mode :is(#minimap, #hotbar, #flightPad, #prompt, #aim, #crosshair, #c
   }
 }
 
+.photo-live-custom-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; border-radius: 8px; }
+.photo-frame-select { min-width: 128px; max-width: 160px; min-height: 44px; flex-shrink: 0; color-scheme: dark; touch-action: manipulation; }
+.photo-frame-select option { color: #fff; background: #252a29; }
+.photo-frame-select[hidden], .photo-toggle-pill[hidden], .photo-live-custom-frame[hidden] { display: none !important; }
+.photo-outfit-column { min-width: 114px; }
+.photo-outfit-parts { margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.photo-outfit-hint { font: 11px/1.4 var(--text); color: #b8bdc6; padding: 0 4px; }
+.photo-outfit-column .scene-pill:disabled { opacity: 0.4; cursor: default; }
+.photo-outfit-column[hidden], .cascade-divider[hidden] { display: none !important; }
+
+.scene-popover { max-height: calc(100dvh - 170px); overflow-y: auto; }
+@media (min-width: 641px) and (max-width: 760px) {
+  .scene-popover .scene-column { min-width: 90px; }
+  .scene-popover .scene-pill { padding: 0 6px; gap: 4px; font-size: 12px; }
+  .scene-popover .scene-cascade-layout { gap: 5px; }
+}
+@media (max-width: 640px) {
+  .photo-top-pills { max-width: calc(100vw - 32px); box-sizing: border-box; }
+  .photo-top-pills .photo-capsule { min-height: 44px; }
+  .photo-top-pills .photo-frame-select { flex: 1 1 144px; min-width: 0; padding: 0 8px; text-overflow: ellipsis; }
+  .scene-popover { min-width: min(340px, calc(100vw - 32px)); box-sizing: border-box; }
+  .photo-outfit-list { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .photo-outfit-parts { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; margin-top: 0; padding-top: 0; border-top: 0; }
+  .photo-outfit-column .scene-pill { min-height: 44px; }
+  .scene-pill > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+
 .photo-flash {
   position: fixed; inset: 0; background: #ffffff; z-index: 100; pointer-events: none; opacity: 0;
 }

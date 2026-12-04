@@ -1,6 +1,110 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PLUGIN_API, validPluginId, normalizePlugins, loadPlugins } from '../engine/plugins.js';
+import { createPhotoSession } from '../engine/ui/photo-session.js';
+import { createPhotoOutfits } from '../engine/ui/photo-outfits.js';
+import { createPhotoFrames } from '../engine/ui/photo-frames.js';
+const { register: registerFrame, get: getPhotoFrame } = createPhotoFrames();
+
+test('late asynchronous setup cleanup runs after plugin stop or host disposal', async context => {
+  context.mock.method(console, 'warn', () => {});
+  for (const termination of ['stop', 'dispose']) {
+    for (const kind of ['function', 'object', 'throwing']) {
+      let resolveSetup, pluginSignal, cleanups = 0;
+      const loader = await loadPlugins(['pending'], { importModule: async () => ({ setup(host) {
+        pluginSignal = host.signal;
+        return new Promise(resolve => { resolveSetup = resolve; });
+      } }) });
+      const runtime = loader.createHost({ actions: {}, ui: {} });
+      runtime.start();
+      if (termination === 'stop') runtime.stop('pending');
+      else runtime.dispose();
+      const cleanup = () => { cleanups++; if (kind === 'throwing') throw Error('cleanup failed'); };
+      resolveSetup(kind === 'function' ? cleanup : { dispose: cleanup, update() { assert.fail('stopped plugin updated'); } });
+      await Promise.resolve(); await Promise.resolve();
+      runtime.update(0.01, 0.01, 1); runtime.dispose();
+      assert.equal(pluginSignal.aborted, true);
+      assert.equal(cleanups, 1);
+      assert.equal(runtime.status()[0].state, 'stopped');
+    }
+  }
+});
+
+test('photo frame registrations are automatically cleaned after stop and setup failure', async context => {
+  context.mock.method(console, 'warn', () => {});
+  const handles = [];
+  const loader = await loadPlugins(['frame-good', 'frame-bad'], { importModule: async () => ({ setup(host) {
+    handles.push(host);
+    host.photo.registerFrame({ id: host.id, label: { zh: 'Frame', en: 'Frame' }, draw() {} });
+    if (host.id === 'frame-bad') throw Error('setup failed');
+  } }) });
+  const runtime = loader.createHost({ actions: {}, ui: {}, photo: { registerFrame } });
+  runtime.start();
+  assert.ok(getPhotoFrame('frame-good'));
+  assert.equal(getPhotoFrame('frame-bad'), undefined);
+  runtime.dispose();
+  assert.equal(getPhotoFrame('frame-good'), undefined);
+  assert.throws(() => handles[0].photo.registerFrame({}), /stopped/);
+});
+
+test('photo sessions scope subscriptions, camera ownership and captures to their plugin', async () => {
+  const session = createPhotoSession(), outfits = createPhotoOutfits(), calls = [];
+  let pluginPhoto;
+  const loader = await loadPlugins(['photo-owner'], { importModule: async () => ({ setup(host) { pluginPhoto = host.photo; } }) });
+  const runtime = loader.createHost({ actions: {}, ui: {}, photo: {
+    ...session, registerFrame, registerOutfits: outfits.register,
+    captureBlob: options => session.capture(() => new Promise(() => {}), options),
+    acquireCamera: (preset, onRelease) => session.acquireCamera(() => { calls.push('restore'); onRelease?.(); }),
+  } });
+  runtime.start();
+  pluginPhoto.on('open', () => calls.push('open'));
+  pluginPhoto.open();
+  const cleanupCount = loader.records[0].cleanup.size;
+  pluginPhoto.acquireCamera({});
+  session.releaseCamera();
+  assert.equal(loader.records[0].cleanup.size, cleanupCount);
+  calls.pop();
+  const release = pluginPhoto.acquireCamera({});
+  pluginPhoto.registerFrame({ id: 'photo-scoped', label: { zh: 'Frame', en: 'Frame' }, draw() {} });
+  const capture = pluginPhoto.capture();
+  const rejection = assert.rejects(capture, { name: 'AbortError' });
+  runtime.stop('photo-owner');
+  await rejection;
+  release();
+  assert.equal(getPhotoFrame('photo-scoped'), undefined);
+  assert.equal(session.getState().cameraOwned, false);
+  assert.deepEqual(calls, ['open', 'restore']);
+  session.close(); session.open();
+  assert.deepEqual(calls, ['open', 'restore']);
+  assert.equal(pluginPhoto.acquireCamera({}), null);
+  await assert.rejects(pluginPhoto.capture(), { name: 'AbortError' });
+  session.dispose(); outfits.dispose();
+});
+
+test('photo outfit registrations are owned by their plugin, including setup failures', async t => {
+  t.mock.method(console, 'warn', () => {});
+  t.mock.method(console, 'error', () => {});
+  const dom = fakeDom();
+  try {
+    const outfits = createPhotoOutfits(), calls = [];
+    const loader = await loadPlugins(['good', 'bad'], {
+      resolveUrl: id => new URL(`https://example.test/world/plugins/${id}/`),
+      importModule: async href => ({ default: { setup(host) {
+        host.photo.registerOutfits({ id: host.id, outfits: [{ id: 'winter', label: { zh: '冬装', en: 'Winter' } }], apply: selection => calls.push([host.id, selection]) });
+        if (href.includes('/bad/')) throw Error('setup failed');
+      } } }),
+    });
+    const fixture = fakeEnv(dom); fixture.env.photo = { registerOutfits: outfits.register };
+    const runtime = loader.createHost(fixture.env); runtime.start();
+    assert.deepEqual(outfits.entries().map(entry => entry.id), ['good:winter']);
+    assert.ok(calls.some(([id, selection]) => id === 'bad' && selection === null));
+    outfits.open(); outfits.select('good:winter');
+    runtime.dispose();
+    assert.equal(outfits.entries().length, 0); assert.equal(outfits.getState().selected, 'original');
+    assert.deepEqual(calls.at(-1), ['good', null]);
+  } finally { dom.restore(); }
+});
+
 
 function fakeDom() {
   const makeEl = tag => {
@@ -224,6 +328,43 @@ test('loadPlugins skips disabled entries, merges build patches, and runs all set
   } finally {
     dom.restore();
   }
+});
+
+
+test('photo subscriptions are optional, plugin-owned and removed on disposal', async () => {
+  const dom = fakeDom();
+  try {
+    for (const available of [false, true]) {
+      const session = createPhotoSession(), events = [];
+      let api;
+      const loader = await loadPlugins(['photo-test'], {
+        resolveUrl: () => new URL('https://example.test/photo-test/'),
+        importModule: async () => ({ default: { setup(host) {
+          api = host.photo;
+          if (!available) return;
+          assert.equal(api.version, 1);
+          for (const event of ['open', 'close', 'captureStart', 'captureEnd']) api.on(event, state => events.push([event, state]));
+          assert.throws(() => api.on('invalid', () => {}), TypeError);
+          assert.throws(() => api.on('open', null), TypeError);
+        } } }),
+      });
+      const fixture = fakeEnv(dom); fixture.env.photo = { available, ...session };
+      const host = loader.createHost(fixture.env);
+      host.start(); session.open();
+      if (available) {
+        const state = api.getState(); state.open = false;
+        assert.equal(api.getState().open, true);
+        await session.capture(() => 'image'); session.close();
+        assert.deepEqual(events.map(([event]) => event), ['open', 'captureStart', 'captureEnd', 'close']);
+        assert.equal(Object.isFrozen(events[0][1]), true);
+      } else assert.equal(api, undefined);
+      host.dispose();
+      const count = events.length;
+      api?.on('open', () => events.push(['late']));
+      session.open(); session.close(); session.dispose();
+      assert.equal(events.length, count);
+    }
+  } finally { dom.restore(); }
 });
 
 test('faulty plugins are isolated in load, build, setup, and update without affecting healthy plugins', async () => {

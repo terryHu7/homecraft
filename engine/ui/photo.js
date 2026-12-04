@@ -5,16 +5,46 @@
 import * as THREE from 'three';
 import * as L from '@world/layout.js';
 import { t, onLang } from '../lang.js';
+import { createPhotoSession } from './photo-session.js';
+import { createPhotoFrames } from './photo-frames.js';
+import { createPhotoOutfits, createPhotoOutfitControls } from './photo-outfits.js';
 
-export function createPhotoStudio({ stage, world, rig, player, avatar = null, sound, setTimeMode, getTimeMode, setWeatherMode, getWeatherMode, config = {} }) {
+export function createPhotoStudio({ stage, world, rig, player, avatar = null, sound, onOpen, setTimeMode, getTimeMode, setWeatherMode, getWeatherMode, config = {} }) {
   const root = document.getElementById('photoStudio');
   const trigger = document.getElementById('photoButton');
-  if (!root || !trigger) return { open() {}, close() {}, isOpen: () => false };
+  if (!root || !trigger) return { available: false, open() {}, close() {}, dispose() {}, isOpen: () => false };
+
+  const lifetime = new AbortController();
+  const session = createPhotoSession();
+  const frames = createPhotoFrames();
+  const { register: registerFrame, get: getPhotoFrame, list: listPhotoFrames, onChange: onPhotoFramesChange } = frames;
+  const pendingFrames = new Set(), downloads = new Map();
+  const listen = (target, event, listener, options = {}) => target?.addEventListener(event, listener, { ...options, signal: lifetime.signal });
+  let disposed = false, closing = false;
+
+  function scheduleFrame(callback) {
+    if (disposed) return;
+    const handle = requestAnimationFrame(() => { pendingFrames.delete(handle); if (!disposed) callback(); });
+    pendingFrames.add(handle);
+  }
+
+  function nextFrame(signal) {
+    return new Promise((resolve, reject) => {
+      signal.throwIfAborted();
+      const handle = requestAnimationFrame(() => { signal.removeEventListener('abort', cancel); resolve(); });
+      const cancel = () => { cancelAnimationFrame(handle); reject(signal.reason); };
+      signal.addEventListener('abort', cancel, { once: true });
+    });
+  }
 
   const viewfinder = root.querySelector('.photo-viewfinder');
   const toast = root.getElementById ? root.getElementById('photoToast') : document.getElementById('photoToast');
   const saveBtn = document.getElementById('photoSnapSave');
   const closeBtn = document.getElementById('photoClose');
+  const outfits = createPhotoOutfits();
+  const outfitControls = createPhotoOutfitControls(root.querySelector('.scene-cascade-layout'), outfits, t, sound);
+  session.on('captureStart', () => { root.classList.add('capturing'); if (saveBtn) saveBtn.disabled = true; });
+  session.on('captureEnd', () => { root.classList.remove('capturing'); if (saveBtn) saveBtn.disabled = false; });
 
   let open = false;
   let angle = 'current';
@@ -23,10 +53,20 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
   let activeWeather = 'current';
   let activePopover = null;
   let withMacFrame = true;
+  let frameId = 'mac';
+  let chosenFrameId = null;
+  const customFrame = document.createElement('canvas');
+  customFrame.className = 'photo-live-custom-frame'; customFrame.hidden = true;
+  customFrame.setAttribute('aria-hidden', 'true');
+  root.querySelector('.photo-crop-frame')?.append(customFrame);
+  const frameSelect = document.createElement('select');
+  frameSelect.className = 'photo-capsule photo-frame-select'; frameSelect.dataset.photoFrame = ''; frameSelect.hidden = true;
+  root.querySelector('[data-toggle-frame="mac"]')?.after(frameSelect);
 
   let savedTimeMode = 'day';
   let savedWeatherMode = 'clear';
   let savedView = null;
+  let savedFov = stage.camera.fov;
   let flashEl = null;
 
   // A handheld selfie needs a close, wide lens. The raised hand stays in the
@@ -112,6 +152,14 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
     }
   }
 
+  function fitPopover(target) {
+    if (!target || target.hidden) return;
+    target.style.marginLeft = '0px';
+    const bounds = target.getBoundingClientRect();
+    const shift = bounds.left < 16 ? 16 - bounds.left : bounds.right > innerWidth - 16 ? innerWidth - 16 - bounds.right : 0;
+    target.style.marginLeft = `${shift}px`;
+  }
+
   function togglePopover(id) {
     const target = root.querySelector(`.photo-popover[data-popover-for="${id}"]`);
     const triggerBtn = root.querySelector(`.photo-capsule[data-trigger-popover="${id}"]`);
@@ -123,6 +171,7 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
       triggerBtn?.classList.add('active');
       triggerBtn?.setAttribute('aria-expanded', 'true');
       activePopover = id;
+      fitPopover(target);
       sound?.play('click');
     }
   }
@@ -166,6 +215,7 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
   }
 
   function applyAngle(id) {
+    session.releaseCamera();
     angle = id;
     applyLens();
     updateQuickFlipBtn();
@@ -210,6 +260,7 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
   }
 
   function applyRatio(r) {
+    session.releaseCamera();
     setRatioLabel(r);
     applyLens();
     if (r !== 'free') {
@@ -252,7 +303,7 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
       const preset = getAnglePreset(angle);
       if (preset) rig.showcase(preset.pos, preset.look);
     }
-    requestAnimationFrame(updateLiveMacBar);
+    scheduleFrame(updateLiveMacBar);
     closeAllPopovers();
   }
 
@@ -287,6 +338,7 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
   }
 
   function resetScene() {
+    outfits.select('original');
     applyAngle('current');
     applyTime('current');
     applyWeather('current');
@@ -295,15 +347,20 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
 
   const HOMECRAFT_LOGO_URL = new URL('../assets/homecraft-logo.png', import.meta.url).href;
   let homecraftLogoImg = null;
+  let logoPromise = null, cancelLogo = null;
 
   function loadHomecraftLogo() {
     if (homecraftLogoImg && homecraftLogoImg.complete && homecraftLogoImg.naturalWidth) return Promise.resolve(homecraftLogoImg);
-    return new Promise(resolve => {
+    if (logoPromise) return logoPromise;
+    logoPromise = new Promise(resolve => {
       const img = new Image();
-      img.onload = () => { homecraftLogoImg = img; resolve(img); };
-      img.onerror = () => resolve(null);
+      const finish = value => { img.onload = img.onerror = null; cancelLogo = null; resolve(value); };
+      cancelLogo = () => { img.removeAttribute('src'); finish(null); };
+      img.onload = () => { homecraftLogoImg = img; finish(img); };
+      img.onerror = () => finish(null);
       img.src = HOMECRAFT_LOGO_URL;
     });
+    return logoPromise;
   }
 
   // Preload logo immediately
@@ -397,13 +454,53 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
   }
 
   function applyFrame(on) {
-    withMacFrame = on;
+    selectFrame(on ? 'mac' : 'none');
+  }
+
+  function selectFrame(id, remember = true) {
+    if (disposed) return;
+    frameId = id === 'none' || id === 'mac' || getPhotoFrame(id) ? id : 'mac';
+    if (remember) chosenFrameId = frameId;
+    withMacFrame = frameId === 'mac';
+    frameSelect.value = frameId;
     const toggleBtn = root.querySelector('[data-toggle-frame="mac"]');
     if (toggleBtn) {
-      toggleBtn.classList.toggle('on', on);
-      toggleBtn.setAttribute('aria-pressed', String(on));
+      toggleBtn.classList.toggle('on', withMacFrame);
+      toggleBtn.setAttribute('aria-pressed', String(withMacFrame));
     }
     updateLiveMacBar();
+    updateLiveCustomFrame();
+  }
+
+  function updateLiveCustomFrame() {
+    const frame = getPhotoFrame(frameId);
+    customFrame.hidden = !frame;
+    if (!frame || !open || frameW <= 0 || frameH <= 0) return;
+    const density = Math.min(devicePixelRatio || 1, 2);
+    customFrame.width = Math.max(1, Math.round(frameW * density));
+    customFrame.height = Math.max(1, Math.round(frameH * density));
+    drawCustomFrame(frame, customFrame.getContext('2d'), customFrame.width, customFrame.height);
+  }
+
+  function syncFrameChoices() {
+    const frames = listPhotoFrames();
+    frameSelect.replaceChildren();
+    for (const frame of [{ id: 'mac', label: { zh: '窗口相框', en: 'Window frame' } }, ...frames, { id: 'none', label: { zh: '无相框', en: 'No frame' } }]) {
+      const option = document.createElement('option'); option.value = frame.id; option.textContent = t(frame.label.zh, frame.label.en); frameSelect.append(option);
+    }
+    frameSelect.setAttribute('aria-label', t('照片相框', 'Photo frame'));
+    frameSelect.hidden = !frames.length;
+    const toggle = root.querySelector('[data-toggle-frame="mac"]');
+    if (toggle) toggle.hidden = !!frames.length;
+    selectFrame(chosenFrameId ?? frames.find(frame => frame.default)?.id ?? 'mac', false);
+  }
+
+  function drawCustomFrame(frame, context, width, height) {
+    if (!frame) return;
+    context.save();
+    try { frame.draw(context, width, height); }
+    catch (error) { console.warn(`Photo frame ${frame.id} failed:`, error); }
+    finally { context.restore(); }
   }
 
   // ---------- Viewfinder Mask ----------
@@ -426,7 +523,7 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
 
   let toastTimer = null;
   function showToast(text) {
-    if (!toast) return;
+    if (!toast || disposed || !open) return;
     toast.textContent = text;
     toast.hidden = false;
     clearTimeout(toastTimer);
@@ -477,10 +574,15 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
   }
 
   // ---------- Capture & Composite ----------
-  async function captureBlob() {
+  function captureBlob(options) {
+    return session.capture(renderCapture, options);
+  }
+
+  async function renderCapture(signal) {
+    const selectedFrame = getPhotoFrame(frameId);
     // Hide studio controls during actual frame render
-    root.classList.add('capturing');
-    await new Promise(r => requestAnimationFrame(r));
+    await nextFrame(signal);
+    signal.throwIfAborted();
 
     // Force stage render for crisp frame
     stage.render();
@@ -511,6 +613,7 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
     outCanvas.width = targetW;
     outCanvas.height = targetH;
     const ctx = outCanvas.getContext('2d');
+    if (!ctx) throw Error('Photo canvas context is unavailable');
 
     // Scale from client screen pixels to high-res WebGL canvas pixels
     const scaleX = sw / cRect.width;
@@ -557,21 +660,25 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
       drawMacWindowBar(ctx, targetW, exportBarH, getSiteDomain(), effectiveScale);
     }
 
+    drawCustomFrame(selectedFrame, ctx, targetW, targetH);
+
     // 3. Draw branding watermark (proportionally scaled to match on-screen viewfinder)
     await loadHomecraftLogo();
+    signal.throwIfAborted();
     drawWatermark(ctx, targetW, targetH, effectiveScale);
-
-    root.classList.remove('capturing');
-
-    return new Promise(resolve => outCanvas.toBlob(resolve, 'image/png'));
+    const blob = await new Promise((resolve, reject) => outCanvas.toBlob(value => value ? resolve(value) : reject(Error('Photo encoding failed')), 'image/png'));
+    signal.throwIfAborted();
+    return blob;
   }
 
   // ---------- Action Handlers ----------
   async function handleSave() {
+    if (disposed || !open || session.getState().capturing) return;
     sound?.play('click');
     flash();
     try {
       const blob = await captureBlob();
+      if (disposed || !open) return;
       if (!blob) throw new Error('Capture failed');
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -580,19 +687,23 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      const timer = setTimeout(() => { downloads.delete(url); URL.revokeObjectURL(url); }, 4000);
+      downloads.set(url, timer);
       showToast(t('📸已保存截图', '📸 Screenshot saved'));
     } catch (err) {
+      if (err.name === 'AbortError' || disposed || !open) return;
       console.error('Save screenshot failed:', err);
       showToast(t('保存失败，请重试', 'Failed to save, please retry'));
     }
   }
 
   async function handleCopy() {
+    if (disposed || !open || session.getState().capturing) return;
     sound?.play('click');
     flash();
     try {
       const blob = await captureBlob();
+      if (disposed || !open) return;
       if (!blob) throw new Error('Capture failed');
 
       // Native mobile share fallback if clipboard not available
@@ -617,6 +728,7 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
         handleSave();
       }
     } catch (err) {
+      if (err.name === 'AbortError' || disposed || !open) return;
       console.warn('Clipboard write failed, downloading instead:', err);
       handleSave();
     }
@@ -658,6 +770,7 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
     cropFrame.style.height = `${frameH}px`;
     cropFrame.style.transform = `translate3d(${frameX}px, ${frameY}px, 0)`;
     updateCropFrameScale();
+    updateLiveCustomFrame();
   }
 
   function resetCropFramePosition() {
@@ -936,21 +1049,21 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
   }
 
   if (cropFrame) {
-    cropFrame.addEventListener('pointerdown', onFramePointerDown);
-    cropFrame.addEventListener('pointermove', onFramePointerMove);
-    cropFrame.addEventListener('pointerup', onFramePointerUp);
-    cropFrame.addEventListener('pointercancel', onFramePointerUp);
-    cropFrame.addEventListener('dblclick', () => resetCropFramePosition());
-    cropFrame.addEventListener('wheel', onFrameWheel, { passive: false });
-    cropFrame.addEventListener('touchstart', onTouchStart, { passive: true });
-    cropFrame.addEventListener('touchmove', onTouchMove, { passive: false });
-    cropFrame.addEventListener('touchend', onTouchEnd, { passive: true });
+    listen(cropFrame, 'pointerdown', onFramePointerDown);
+    listen(cropFrame, 'pointermove', onFramePointerMove);
+    listen(cropFrame, 'pointerup', onFramePointerUp);
+    listen(cropFrame, 'pointercancel', onFramePointerUp);
+    listen(cropFrame, 'dblclick', () => resetCropFramePosition());
+    listen(cropFrame, 'wheel', onFrameWheel, { passive: false });
+    listen(cropFrame, 'touchstart', onTouchStart, { passive: true });
+    listen(cropFrame, 'touchmove', onTouchMove, { passive: false });
+    listen(cropFrame, 'touchend', onTouchEnd, { passive: true });
 
     for (const handleEl of cropFrame.querySelectorAll('.p-corner, .p-edge')) {
-      handleEl.addEventListener('pointerdown', onResizePointerDown);
-      handleEl.addEventListener('pointermove', onResizePointerMove);
-      handleEl.addEventListener('pointerup', onResizePointerUp);
-      handleEl.addEventListener('pointercancel', onResizePointerUp);
+      listen(handleEl, 'pointerdown', onResizePointerDown);
+      listen(handleEl, 'pointermove', onResizePointerMove);
+      listen(handleEl, 'pointerup', onResizePointerUp);
+      listen(handleEl, 'pointercancel', onResizePointerUp);
     }
   }
 
@@ -1007,23 +1120,25 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
   }
 
   if (bar) {
-    bar.addEventListener('pointerdown', onPointerDown);
-    bar.addEventListener('pointermove', onPointerMove);
-    bar.addEventListener('pointerup', onPointerUp);
-    bar.addEventListener('pointercancel', onPointerUp);
+    listen(bar, 'pointerdown', onPointerDown);
+    listen(bar, 'pointermove', onPointerMove);
+    listen(bar, 'pointerup', onPointerUp);
+    listen(bar, 'pointercancel', onPointerUp);
   }
-  handle?.addEventListener('dblclick', e => {
+  listen(handle, 'dblclick', e => {
     e.stopPropagation();
     resetBarPosition();
   });
 
   // ---------- Lifecycle ----------
   function openStudio() {
-    if (open) return;
+    if (open || disposed || closing) return;
+    onOpen?.();
     open = true;
     closeAllPopovers();
     savedTimeMode = getTimeMode ? getTimeMode() : 'day';
     savedWeatherMode = getWeatherMode ? getWeatherMode() : 'clear';
+    savedFov = stage.camera.fov;
     savedView = {
       pos: stage.camera.position.toArray(),
       look: [player.pos.x, player.y + 1.25, player.pos.z],
@@ -1031,24 +1146,30 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
 
     document.body.classList.add('photo-mode');
     root.hidden = false;
+    outfits.open();
     trigger.setAttribute('aria-pressed', 'true');
     trigger.classList.add('on');
 
     applyRatio(ratio);
     applyTime('current');
     applyWeather('current');
-    applyFrame(withMacFrame);
+    selectFrame(frameId, false);
     applyAngle('current');
     updateSceneCapsule();
     updateLiveWatermark();
-    requestAnimationFrame(updateLiveMacBar);
+    scheduleFrame(updateLiveMacBar);
     sound?.play('click');
+    session.open();
   }
 
   function closeStudio() {
     if (!open) return;
+    closing = true;
     open = false;
-    applyLens();
+    session.releaseCamera();
+    outfits.close();
+    stage.camera.fov = savedFov;
+    stage.camera.updateProjectionMatrix();
     avatar?.poseSelfie?.(false);
     closeAllPopovers();
     document.body.classList.remove('photo-mode');
@@ -1057,12 +1178,15 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
     trigger.classList.remove('on');
 
     // Restore camera and lighting
+    rig.skipIntro?.();
     rig.recenter(player);
     if (setTimeMode && savedTimeMode) setTimeMode(savedTimeMode);
     if (setWeatherMode && savedWeatherMode) setWeatherMode(savedWeatherMode);
     resetBarPosition();
     resetCropFramePosition();
     sound?.play('click');
+    session.close();
+    closing = false;
   }
 
   function toggleStudio(force) {
@@ -1071,11 +1195,11 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
   }
 
   // ---------- Event Listeners ----------
-  trigger.addEventListener('click', () => toggleStudio());
-  closeBtn?.addEventListener('click', closeStudio);
-  saveBtn?.addEventListener('click', handleSave);
+  listen(trigger, 'click', () => toggleStudio());
+  listen(closeBtn, 'click', closeStudio);
+  listen(saveBtn, 'click', handleSave);
 
-  quickFlipBtn?.addEventListener('click', (e) => {
+  listen(quickFlipBtn, 'click', (e) => {
     e.stopPropagation();
     const next = angle === 'selfie' ? 'current' : 'selfie';
     applyAngle(next);
@@ -1083,14 +1207,18 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
   });
 
   const frameToggle = root.querySelector('[data-toggle-frame="mac"]');
-  frameToggle?.addEventListener('click', () => {
+  listen(frameSelect, 'change', () => { selectFrame(frameSelect.value); sound?.play('click'); });
+  const offFrames = onPhotoFramesChange(syncFrameChoices);
+  const offOutfits = outfits.onChange(() => fitPopover(root.querySelector('.photo-popover[data-popover-for="scene"]')));
+  syncFrameChoices();
+  listen(frameToggle, 'click', () => {
     applyFrame(!withMacFrame);
     sound?.play('click');
   });
 
   // Capsule Popover triggers
   for (const btn of root.querySelectorAll('[data-trigger-popover]')) {
-    btn.addEventListener('click', (e) => {
+    listen(btn, 'click', (e) => {
       e.stopPropagation();
       togglePopover(btn.dataset.triggerPopover);
     });
@@ -1098,47 +1226,47 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
 
   // Prevent interactions inside popovers from bubbling to document click-outside
   for (const p of root.querySelectorAll('.photo-popover')) {
-    p.addEventListener('pointerdown', e => e.stopPropagation());
-    p.addEventListener('click', e => e.stopPropagation());
+    listen(p, 'pointerdown', e => e.stopPropagation());
+    listen(p, 'click', e => e.stopPropagation());
   }
 
   // Dismiss open popover when clicking anywhere outside the control bar
-  document.addEventListener('pointerdown', (e) => {
+  listen(document, 'pointerdown', (e) => {
     if (!open || !activePopover) return;
     if (e.target.closest('.photo-bar')) return;
     closeAllPopovers();
   });
 
   for (const b of root.querySelectorAll('[data-angle]')) {
-    b.addEventListener('click', (e) => {
+    listen(b, 'click', (e) => {
       e.stopPropagation();
       applyAngle(b.dataset.angle);
       sound?.play('click');
     });
   }
   for (const b of root.querySelectorAll('[data-ratio]')) {
-    b.addEventListener('click', (e) => {
+    listen(b, 'click', (e) => {
       e.stopPropagation();
       applyRatio(b.dataset.ratio);
       sound?.play('click');
     });
   }
   for (const b of root.querySelectorAll('[data-photo-time]')) {
-    b.addEventListener('click', (e) => {
+    listen(b, 'click', (e) => {
       e.stopPropagation();
       applyTime(b.dataset.photoTime);
       sound?.play('click');
     });
   }
   for (const b of root.querySelectorAll('[data-photo-weather]')) {
-    b.addEventListener('click', (e) => {
+    listen(b, 'click', (e) => {
       e.stopPropagation();
       applyWeather(b.dataset.photoWeather);
       sound?.play('click');
     });
   }
 
-  document.addEventListener('keydown', e => {
+  listen(document, 'keydown', e => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target?.isContentEditable) return;
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
     if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P' || e.key === 'c' || e.key === 'C') && open) {
@@ -1154,31 +1282,79 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
     }
   });
 
-  document.getElementById('sceneResetBtn')?.addEventListener('click', (e) => {
+  listen(document.getElementById('sceneResetBtn'), 'click', (e) => {
     e.stopPropagation();
     resetScene();
   });
 
-  onLang(() => {
+  const offLang = onLang(() => {
+    outfitControls.refresh();
+    fitPopover(root.querySelector('.photo-popover[data-popover-for="scene"]'));
+    syncFrameChoices();
     if (open) {
       updateSceneCapsule();
       updateQuickFlipBtn();
     }
   });
 
-  window.addEventListener('resize', () => {
+  listen(window, 'resize', () => {
     if (open) {
+      fitPopover(root.querySelector(`.photo-popover[data-popover-for="${activePopover}"]`));
+      session.releaseCamera();
       applyLens();
       applyCropFrame();
       updateLiveMacBar();
     }
   });
 
+  function acquireCamera({ position, look, fov, orbitable = false } = {}, onRelease) {
+    const vector = value => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite);
+    if (!vector(position) || !vector(look) || (fov !== undefined && (!Number.isFinite(fov) || fov < 10 || fov > 100))) throw new TypeError('Invalid photo camera preset');
+    let restore;
+    const release = session.acquireCamera(() => {
+      try { restore?.(); }
+      finally { onRelease?.(); }
+    });
+    if (!release) return null;
+    try { restore = rig.acquireView(position, look, { fov, orbitable }); }
+    catch (error) { release(); throw error; }
+    return release;
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    closeStudio();
+    session.dispose();
+    lifetime.abort();
+    offFrames(); offOutfits(); offLang();
+    outfitControls.dispose(); outfits.dispose(); frames.dispose();
+    for (const handle of pendingFrames) cancelAnimationFrame(handle);
+    pendingFrames.clear();
+    for (const [url, timer] of downloads) { clearTimeout(timer); URL.revokeObjectURL(url); }
+    downloads.clear();
+    clearTimeout(toastTimer);
+    cancelLogo?.();
+    if (toast) toast.hidden = true;
+    flashEl?.remove(); customFrame.remove(); frameSelect.remove();
+    const toggle = root.querySelector('[data-toggle-frame="mac"]');
+    if (toggle) toggle.hidden = false;
+  }
+
   return {
+    available: true,
+    dispose,
+    getState: session.getState,
+    on: session.on,
+    acquireCamera,
     open: openStudio,
     close: closeStudio,
     toggle: toggleStudio,
     isOpen: () => open,
     captureBlob,
+    registerFrame(frame) { if (disposed) throw Error('Photo studio disposed'); return registerFrame(frame); },
+    registerOutfits(provider) { if (disposed) throw Error('Photo studio disposed'); return outfits.register(provider); },
+    getOutfitState: outfits.getState,
+    selectFrame,
   };
 }
