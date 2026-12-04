@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPhotoSession } from '../engine/ui/photo-session.js';
+import { createPhotoFrames } from '../engine/ui/photo-frames.js';
 
 test('photo sessions validate subscriptions and close/dispose idempotently', () => {
   const session = createPhotoSession(), events = [];
@@ -12,7 +13,7 @@ test('photo sessions validate subscriptions and close/dispose idempotently', () 
   session.close(); session.close(); session.open(); session.dispose(); session.dispose();
   assert.deepEqual(events.map(([event]) => event), ['open', 'close', 'open', 'close', 'dispose']);
   assert.equal(session.open(), false);
-  assert.deepEqual(session.getState(), { open: false, capturing: false, disposed: true });
+  assert.deepEqual(session.getState(), { open: false, capturing: false, disposed: true, cameraOwned: false });
 });
 
 test('photo capture serializes work and always emits a matching completion', async () => {
@@ -81,4 +82,46 @@ test('close listeners cannot reopen a session during teardown', () => {
   assert.equal(session.getState().open, false);
   assert.equal(session.open(), true);
   session.dispose();
+});
+
+test('frame registries are instance-owned, disposable and isolate failing subscribers', context => {
+  context.mock.method(console, 'warn', () => {});
+  const first = createPhotoFrames(), second = createPhotoFrames();
+  let changes = 0;
+  first.onChange(() => { throw Error('subscriber failed'); });
+  first.onChange(() => changes++);
+  const descriptor = { id: 'test:frame', label: { zh: 'Test', en: 'Test' }, draw() {} };
+  const off = first.register(descriptor);
+  second.register(descriptor);
+  assert.equal(changes, 1);
+  assert.throws(() => first.register(descriptor), /already registered/);
+  first.dispose(); first.dispose(); off();
+  assert.equal(changes, 2);
+  assert.equal(first.list().length, 0);
+  assert.equal(second.list().length, 1);
+  assert.throws(() => first.register(descriptor), /disposed/);
+  second.dispose();
+});
+
+
+test('camera ownership is exclusive and releases on close, disposal or manual replacement', () => {
+  const session = createPhotoSession();
+  let restores = 0;
+  assert.equal(session.acquireCamera(() => restores++), null);
+  session.open();
+  const release = session.acquireCamera(() => restores++);
+  assert.equal(session.getState().cameraOwned, true);
+  assert.equal(session.acquireCamera(() => restores++), null);
+  release(); release();
+  assert.equal(restores, 1);
+  const stale = session.acquireCamera(() => restores++);
+  session.releaseCamera();
+  const current = session.acquireCamera(() => restores++);
+  stale();
+  assert.equal(session.getState().cameraOwned, true);
+  session.close(); current();
+  assert.equal(restores, 3);
+  session.open(); session.acquireCamera(() => restores++);
+  session.dispose();
+  assert.equal(restores, 4);
 });

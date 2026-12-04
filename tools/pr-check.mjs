@@ -36,7 +36,7 @@ async function main() {
   run('node', ['--test', 'tools/listing-github.test.mjs', 'tools/listing-validation.test.mjs']);
   if (!mode.browser) return;
   run('node', ['--test', 'tools/update-engine.test.mjs']);
-  run('node', ['--test', 'tools/plugins.test.mjs', 'tools/photo-session.test.mjs']);
+  run('node', ['--test', 'tools/plugins.test.mjs', 'tools/photo-session.test.mjs', 'tools/photo-outfits.test.mjs', 'tools/characters.test.mjs']);
   run('node', ['tools/check-plugins.mjs']);
   run('node', ['tools/check-photo-plugins.mjs']);
   run('node', ['tools/check-site.mjs']);

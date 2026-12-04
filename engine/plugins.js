@@ -140,7 +140,7 @@ export async function loadPlugins(raw, { resolveUrl, importModule } = {}) {
     let disposed = false;
     let started = false;
 
-    const { stage, world, nav, player, avatar, rig, sound, portal, weather, quality, config, actions, ui, photo } = env;
+    const { stage, world, nav, player, avatar, rig, sound, portal, weather, quality, config, actions, ui, photo, characters } = env;
 
     const localize = value => {
       if (typeof value === 'string') return value;
@@ -342,14 +342,30 @@ export async function loadPlugins(raw, { resolveUrl, importModule } = {}) {
         },
       };
 
-      const photoApi = photo?.available ? {
+      const registerOwned = register => value => {
+        if (record.stopped) throw Error('Plugin has stopped');
+        return own(register(value));
+      };
+      const photoApi = photo && photo.available !== false ? {
         version: 1,
         getState: photo.getState,
+        open() { if (!record.stopped) photo.open(); },
+        close() { if (!record.stopped) photo.close(); },
         on(event, listener) {
           if (typeof listener !== 'function') throw TypeError('Photo listener must be a function');
           if (record.stopped) return () => {};
           return own(photo.on(event, guard(listener)));
         },
+        capture({ signal } = {}) { return photo.captureBlob({ signal, ownerSignal: record.controller.signal }); },
+        acquireCamera(preset) {
+          if (record.stopped) return null;
+          let owned;
+          const release = photo.acquireCamera(preset, () => owned?.());
+          owned = release ? own(release) : null;
+          return owned;
+        },
+        registerFrame: registerOwned(photo.registerFrame),
+        registerOutfits: registerOwned(photo.registerOutfits),
       } : null;
 
       return {
@@ -380,11 +396,19 @@ export async function loadPlugins(raw, { resolveUrl, importModule } = {}) {
         input: hostInput,
         events: hostEvents,
         ...(photoApi ? { photo: photoApi } : {}),
+        ...(characters ? { characters: characters.scope({ own, stopped: () => record.stopped }) } : {}),
       };
     }
 
     function bindHooks(record, hooks) {
-      if (record.stopped) return;
+      if (record.stopped) {
+        const cleanup = typeof hooks === 'function' ? hooks : hooks?.dispose;
+        if (typeof cleanup === 'function') {
+          try { cleanup(); }
+          catch (error) { console.warn(`Plugin "${record.id}" late cleanup error:`, error); }
+        }
+        return;
+      }
       if (typeof hooks === 'function') {
         record.cleanup.add(hooks);
       } else if (PLAIN_OBJECT(hooks)) {
@@ -410,9 +434,7 @@ export async function loadPlugins(raw, { resolveUrl, importModule } = {}) {
           const result = record.module.setup(host, record.options);
           if (result?.then) {
             record.state = 'starting';
-            result.then(hooks => {
-              if (!disposed) bindHooks(record, hooks);
-            }, err => stop(record, err));
+            Promise.resolve(result).then(hooks => bindHooks(record, hooks), err => stop(record, err));
           } else {
             bindHooks(record, result);
           }

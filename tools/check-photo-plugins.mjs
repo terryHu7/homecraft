@@ -99,7 +99,7 @@ try {
         return { unchanged: probe.events.length === count, state: __home.photo.getState(), hidden: document.getElementById('photoStudio').hidden };
       });
       assert.equal(cleanup.unchanged, true); assert.equal(cleanup.hidden, true);
-      assert.deepEqual(cleanup.state, { open: false, capturing: false, disposed: true });
+      assert.deepEqual(cleanup.state, { open: false, capturing: false, disposed: true, cameraOwned: false });
       assert.equal(await ordinary.count(), 0); assert.deepEqual(errors, []);
       report.push({ scenario: name, image, events: events.length, cleanup: true, errors });
       console.log(`${name}: photo visibility, capture recovery and cleanup passed`);

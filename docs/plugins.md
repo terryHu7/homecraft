@@ -71,15 +71,33 @@ export default {
 | `setWeatherMode(m)`, `getWeatherMode()`, `setTimeMode(m)`, `getTimeMode()` | Weather and time-of-day controls |
 | `lang`, `t(zh, en)` | Current language (`'zh'` or `'en'`) and bilingual helper |
 
-### Optional Photo Lifecycle Events
+### Optional Photo Extensions
 
 When the studio is available, `host.photo` provides `version: 1`, `getState()` and `on(event, listener)`. Older engines and pages without a studio omit this namespace; feature-detect it.
 
-`getState()` returns a new `{ open, capturing, disposed }` snapshot. Events are `open`, `close`, `captureStart`, `captureEnd`, and `dispose`. Listeners run synchronously with an immutable snapshot. Every started capture has one `captureEnd`, with status `completed`, `failed`, or `cancelled`; failures also include `error`.
+`getState()` returns a new `{ open, capturing, disposed, cameraOwned }` snapshot. Events are `open`, `close`, `captureStart`, `captureEnd`, and `dispose`. Listeners run synchronously with an immutable snapshot. Every started capture has one `captureEnd`, with status `completed`, `failed`, or `cancelled`; failures also include `error`.
 
 Plugins may hide ordinary UI while `open`, or photo-specific controls while `capturing`. Combine this state with the plugin's enabled and visibility state. Do not modify the studio DOM. Subscriptions are removed automatically when their plugin stops or fails. A failing callback stops only its own plugin.
 
-Closing or disposing the studio cancels pending capture. This extension does not register frames, outfits, or camera presets and does not automatically hide scene geometry.
+Closing or disposing the studio cancels pending capture. Photo extensions do not automatically hide scene geometry.
+
+| Method | Behavior |
+|---|---|
+| `open()`, `close()` | Open or close the native studio. |
+| `capture({ signal }?)` | Return a PNG Blob; reject concurrent captures and cancel when the plugin stops. |
+| `registerFrame({ id, label: { zh, en }, draw(ctx, width, height), default? })` | Register a transparent canvas overlay for both the live preview and exported image. Return an unregister function. |
+| `registerOutfits({ id, outfits: [{ id, label: { zh, en } }], apply(selection) })` | Add native studio try-on choices. `selection` contains `outfit`, `clothing`, and `hat`; `null` restores the current world appearance. Return an unregister function. |
+| `acquireCamera({ position, look, fov?, orbitable? })` | Acquire an exclusive temporary view while the studio is open and idle. Return a release function, or `null` when unavailable. |
+
+Frame and outfit registrations belong to their plugin and are removed on stop, failure, or disposal. Camera ownership is released on studio close, manual angle/ratio changes, resize, and plugin cleanup. A stale release must not overwrite a newer view. Keep drawing callbacks synchronous and avoid changing the studio DOM.
+
+### Optional Character Adapters
+
+Feature-detect `host.characters`. It exposes `version: 1`, `player`, and `list()`. Only explicitly registered characters are discoverable; unsupported custom models are not inferred from geometry or child names. The default avatar and pets register adapters without replacing their models or skins.
+
+A character exposes `profile`, `kind`, `getAnchor(name)`, `hasPose(name)`, `acquirePose(name)`, and `wearables.equip({ id, slots, priority? })`. Named anchors expose `readMatrix(target)`, `isVisible()`, and optional fit dimensions. The humanoid adapter includes body, torso, head, limb and hand-grip anchors, with optional forearm anchors for split limbs. Player anchors are unavailable in first-person or hidden-player views.
+
+Wearables reserve named slots atomically; higher priority wins, with the newest lease winning ties. A lease exposes `active`, `released`, and `release()`. Pose leases additionally expose `apply(values)` and `reset()`, and restore only rotations they still own. All leases are released when their plugin stops or fails. Keep the current world selection beneath temporary photo previews; never replace a skin, animation rig, or another plugin's resources.
 
 ### Composable Extension Slots
 

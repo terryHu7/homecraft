@@ -3,8 +3,8 @@ const abortError = () => new DOMException('Photo capture cancelled', 'AbortError
 
 export function createPhotoSession() {
   const listeners = new Map();
-  let opened = false, disposed = false, closing = false, operation = null;
-  const getState = () => ({ open: opened, capturing: !!operation, disposed });
+  let opened = false, disposed = false, closing = false, operation = null, camera = null;
+  const getState = () => ({ open: opened, capturing: !!operation, disposed, cameraOwned: !!camera });
 
   function emit(event, detail = {}) {
     const payload = Object.freeze({ ...getState(), ...detail });
@@ -17,11 +17,16 @@ export function createPhotoSession() {
     }
   }
 
+  function releaseCamera() {
+    camera?.();
+  }
+
   function close() {
     if (!opened) return false;
     closing = true;
     opened = false;
     operation?.controller.abort(abortError());
+    releaseCamera();
     emit('close');
     closing = false;
     return true;
@@ -44,6 +49,19 @@ export function createPhotoSession() {
       return true;
     },
     close,
+    releaseCamera,
+    acquireCamera(restore) {
+      if (typeof restore !== 'function') throw new TypeError('Camera restore must be a function');
+      if (!opened || disposed || operation || camera) return null;
+      const release = () => {
+        if (camera !== release) return;
+        camera = null;
+        try { restore(); }
+        catch (error) { console.warn('Photo camera restore failed:', error); }
+      };
+      camera = release;
+      return release;
+    },
     capture(task, { signal, ownerSignal } = {}) {
       if (signal?.aborted || ownerSignal?.aborted) return Promise.reject(abortError());
       if (!opened || disposed || operation) return Promise.reject(new DOMException('Photo studio is closed or busy', 'InvalidStateError'));

@@ -2,6 +2,7 @@
 // skinned with a standard 64×64 skin. Poses blend so every change looks eased.
 import * as THREE from 'three';
 import { paintSkin, boxRegions, CAT } from './skin.js';
+import { createCharacter } from './characters.js';
 
 const PX = 1.8 / 32;
 // In the water the body turns about its middle, this high above the feet.
@@ -301,7 +302,21 @@ export function createAvatar(skinUrl, { onFace } = {}) {
   function holdPhone(on) { phoneOut = on; handset.visible = phoneOut && !selfie; }
   function poseSelfie(on) { selfie = on; handset.visible = phoneOut && !selfie; }
 
-  return { root, body, head, armR, armL, legR, legL, hand, blob, update, wave, reach, holdPhone, poseSelfie, selfieAnchors, material };
+  const character = createCharacter({
+    root, profile: 'homecraft:humanoid-v1', kind: 'avatar',
+    anchors: {
+      body: { node: body }, torso: { node: torso }, head: { node: head },
+      'head.top': { node: head, offset: [0, 0.455, 0], size: { width: 0.55, depth: 0.55 } },
+      back: { node: torso, offset: [0, 0, -2 * PX] },
+      'arm.right': { node: armR }, 'arm.left': { node: armL },
+      'forearm.right': { node: elbowR },
+      'leg.right': { node: legR }, 'leg.left': { node: legL },
+      'hand.right.grip': { node: elbowR, offset: [0, -5 * PX, 0] },
+      'hand.left.grip': { node: armL, offset: [0, -11 * PX, 0] },
+    },
+    poses: { 'arm.left': { node: armL, axes: ['x', 'z'] }, 'arm.right': { node: armR, axes: ['x', 'z'] } },
+  });
+  return { root, body, head, armR, armL, legR, legL, hand, blob, update, wave, reach, holdPhone, poseSelfie, selfieAnchors, material, character };
 }
 
 // ---------- Pets ----------
@@ -434,7 +449,10 @@ export function createCat() {
     upload(sleeping || blink(dt, near));
   }
   update(0, { sleeping: true });
-  return { root, update, head, mesh };
+  const character = createCharacter({ root, profile: 'homecraft:cat-v1', kind: 'cat', anchors: {
+    'head.top': { node: mesh, instance: 4, dimensions: [0.34, 0.27, 0.27], offset: [0, 0.14, 0], size: { width: 0.39, depth: 0.33 } },
+  } });
+  return { root, update, head, mesh, character };
 }
 
 // The dog (a Doberman) has knees and wrists, so it can lie like a sphinx and sit
@@ -506,5 +524,8 @@ export function createDog() {
     upload(sleeping || blink(dt, near));
   }
   update(0, { sleeping: true });
-  return { root, update, mesh, head };
+  const character = createCharacter({ root, profile: 'homecraft:dog-v1', kind: 'dog', anchors: {
+    'head.top': { node: mesh, instance: 4, dimensions: [0.27, 0.27, 0.31], offset: [0, 0.14, 0], size: { width: 0.33, depth: 0.36 } },
+  } });
+  return { root, update, mesh, head, character };
 }
