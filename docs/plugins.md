@@ -71,6 +71,16 @@ export default {
 | `setWeatherMode(m)`, `getWeatherMode()`, `setTimeMode(m)`, `getTimeMode()` | Weather and time-of-day controls |
 | `lang`, `t(zh, en)` | Current language (`'zh'` or `'en'`) and bilingual helper |
 
+### Optional Photo Lifecycle Events
+
+When the studio is available, `host.photo` provides `version: 1`, `getState()` and `on(event, listener)`. Older engines and pages without a studio omit this namespace; feature-detect it.
+
+`getState()` returns a new `{ open, capturing, disposed }` snapshot. Events are `open`, `close`, `captureStart`, `captureEnd`, and `dispose`. Listeners run synchronously with an immutable snapshot. Every started capture has one `captureEnd`, with status `completed`, `failed`, or `cancelled`; failures also include `error`.
+
+Plugins may hide ordinary UI while `open`, or photo-specific controls while `capturing`. Combine this state with the plugin's enabled and visibility state. Do not modify the studio DOM. Subscriptions are removed automatically when their plugin stops or fails. A failing callback stops only its own plugin.
+
+Closing or disposing the studio cancels pending capture. This extension does not register frames, outfits, or camera presets and does not automatically hide scene geometry.
+
 ### Composable Extension Slots
 
 All resources registered through these slots are removed automatically when the plugin stops or disposes.

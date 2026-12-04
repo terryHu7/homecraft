@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PLUGIN_API, validPluginId, normalizePlugins, loadPlugins } from '../engine/plugins.js';
+import { createPhotoSession } from '../engine/ui/photo-session.js';
 
 function fakeDom() {
   const makeEl = tag => {
@@ -224,6 +225,43 @@ test('loadPlugins skips disabled entries, merges build patches, and runs all set
   } finally {
     dom.restore();
   }
+});
+
+
+test('photo subscriptions are optional, plugin-owned and removed on disposal', async () => {
+  const dom = fakeDom();
+  try {
+    for (const available of [false, true]) {
+      const session = createPhotoSession(), events = [];
+      let api;
+      const loader = await loadPlugins(['photo-test'], {
+        resolveUrl: () => new URL('https://example.test/photo-test/'),
+        importModule: async () => ({ default: { setup(host) {
+          api = host.photo;
+          if (!available) return;
+          assert.equal(api.version, 1);
+          for (const event of ['open', 'close', 'captureStart', 'captureEnd']) api.on(event, state => events.push([event, state]));
+          assert.throws(() => api.on('invalid', () => {}), TypeError);
+          assert.throws(() => api.on('open', null), TypeError);
+        } } }),
+      });
+      const fixture = fakeEnv(dom); fixture.env.photo = { available, ...session };
+      const host = loader.createHost(fixture.env);
+      host.start(); session.open();
+      if (available) {
+        const state = api.getState(); state.open = false;
+        assert.equal(api.getState().open, true);
+        await session.capture(() => 'image'); session.close();
+        assert.deepEqual(events.map(([event]) => event), ['open', 'captureStart', 'captureEnd', 'close']);
+        assert.equal(Object.isFrozen(events[0][1]), true);
+      } else assert.equal(api, undefined);
+      host.dispose();
+      const count = events.length;
+      api?.on('open', () => events.push(['late']));
+      session.open(); session.close(); session.dispose();
+      assert.equal(events.length, count);
+    }
+  } finally { dom.restore(); }
 });
 
 test('faulty plugins are isolated in load, build, setup, and update without affecting healthy plugins', async () => {

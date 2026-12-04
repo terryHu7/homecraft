@@ -140,7 +140,7 @@ export async function loadPlugins(raw, { resolveUrl, importModule } = {}) {
     let disposed = false;
     let started = false;
 
-    const { stage, world, nav, player, avatar, rig, sound, portal, weather, quality, config, actions, ui } = env;
+    const { stage, world, nav, player, avatar, rig, sound, portal, weather, quality, config, actions, ui, photo } = env;
 
     const localize = value => {
       if (typeof value === 'string') return value;
@@ -342,6 +342,16 @@ export async function loadPlugins(raw, { resolveUrl, importModule } = {}) {
         },
       };
 
+      const photoApi = photo?.available ? {
+        version: 1,
+        getState: photo.getState,
+        on(event, listener) {
+          if (typeof listener !== 'function') throw TypeError('Photo listener must be a function');
+          if (record.stopped) return () => {};
+          return own(photo.on(event, guard(listener)));
+        },
+      } : null;
+
       return {
         version: PLUGIN_API,
         id: record.id,
@@ -369,6 +379,7 @@ export async function loadPlugins(raw, { resolveUrl, importModule } = {}) {
         ui: hostUi,
         input: hostInput,
         events: hostEvents,
+        ...(photoApi ? { photo: photoApi } : {}),
       };
     }
 

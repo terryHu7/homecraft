@@ -830,11 +830,12 @@ async function boot() {
   // ---------- Plugins ----------
   plugins = pluginLoader.createHost({
     stage, world, nav, player, avatar, rig, sound, portal, weather, quality, config,
+    photo: photoStudio.available ? photoStudio : null,
     actions: { go, navigate, openPage, closePage, openPortal, visitWorld, depart, setWeatherMode, setTimeMode, getWeatherMode: () => weatherMode, getTimeMode: () => timeMode },
     ui: { corner: $('#corner'), hotbar, hud: $('#hud'), addDockButton: addPluginDockButton, icon, onLang, t, getLang: () => lang, minimap },
   });
   plugins.start();
-  addEventListener('pagehide', event => { if (!event.persisted) plugins.dispose(); });
+  addEventListener('pagehide', event => { if (!event.persisted) { photoStudio.dispose(); plugins.dispose(); } });
 
   // ---------- Input ----------
   const isBlocked = () => minimap.isBigOpen() || panel.open || weatherMenuOpen() || isTravelling() || !!portal?.busy || photoStudio.isOpen() || plugins.hasBlockingOverlay();
