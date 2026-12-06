@@ -5,7 +5,10 @@
 import * as L from '@world/layout.js';
 
 const ISLAND = L.ISLAND, POOL = L.POOL || null, floorAt = L.floorAt || (() => 0);
-const inPool = POOL ? (x, z) => x >= POOL.x0 && x < POOL.x1 && z >= POOL.z0 && z < POOL.z1 : () => false;
+// A world with isWater (lakes and rivers) marks only the wet cells as blocked;
+// a world with just a rectangle pool uses the rectangle.
+const inPool = typeof L.isWater === 'function' ? L.isWater
+  : POOL ? (x, z) => x >= POOL.x0 && x < POOL.x1 && z >= POOL.z0 && z < POOL.z1 : () => false;
 
 const RES = 4; // cells per metre
 export const RADIUS = 0.28;
