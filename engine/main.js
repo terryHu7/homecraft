@@ -320,6 +320,7 @@ async function boot() {
     worldList.destroy();
     // A page that is only a link (data-link) opens in a new tab.
     if (page.dataset.link) { const url = pageURL(page.dataset.link); if (url) window.open(url.href, '_blank', 'noopener'); return; }
+    photoStudio.close();
     togglePhone(false);
     openStation = id;
     panel.dataset.station = id;
@@ -357,7 +358,7 @@ async function boot() {
   }
   function openPortal() {
     if (isTravelling() || portal?.busy) return;
-    togglePhone(false); toggleWeatherMenu(false); minimap.toggleBig(false); rig.skipIntro();
+    photoStudio.close(); togglePhone(false); toggleWeatherMenu(false); minimap.toggleBig(false); rig.skipIntro();
     openStation = 'portal'; panel.dataset.station = 'portal'; panel.dataset.kind = '';
     $('#panelTitle').textContent = t('传送门', 'Portal');
     panel.querySelector('header .icon').style.backgroundImage = `url(${icon('portal').url})`;
@@ -749,6 +750,13 @@ async function boot() {
   if (photoButton) photoButton.querySelector('span').style.backgroundImage = `url(${icon('camera').url})`;
   const photoStudio = createPhotoStudio({
     stage, world, rig, player, avatar, sound, setTimeMode, getTimeMode: () => timeMode, setWeatherMode, getWeatherMode: () => weatherMode, config,
+    onOpen() {
+      togglePhone(false, { silent: true });
+      closePage();
+      toggleWeatherMenu(false);
+      minimap.toggleBig(false);
+      rig.skipIntro();
+    },
   });
 
   // ---------- Flight ----------
@@ -801,15 +809,15 @@ async function boot() {
     const s = publicStations.find(s => s.id === id);
     if (s) dockButton(() => nameOf(s), s.icon || s.id, () => go(s.id)).dataset.station = s.id;
   }
-  function togglePhone(on = !phone.up) {
+  function togglePhone(on = !phone.up, { silent = false } = {}) {
     if (on === phone.up) return;
+    if (on) { rig.skipIntro(); closePage(); photoStudio.close(); }
     phone.toggle(on);
-    if (on) { rig.skipIntro(); closePage(); }
     phoneButton?.setAttribute('aria-pressed', String(on));
     phoneButton?.classList.toggle('on', on);
     document.body.classList.toggle('phone-on', on);
     avatar.holdPhone(on);
-    sound.play('phone', on);
+    if (!silent) sound.play('phone', on);
   }
 
   // ---------- Language ----------
