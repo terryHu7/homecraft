@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import * as L from '@world/layout.js';
 import { t, onLang } from '../lang.js';
 
-export function createPhotoStudio({ stage, world, rig, player, avatar = null, sound, setTimeMode, getTimeMode, setWeatherMode, getWeatherMode, config = {} }) {
+export function createPhotoStudio({ stage, world, rig, player, avatar = null, sound, setTimeMode, getTimeMode, setWeatherMode, getWeatherMode, onOpen = null, config = {} }) {
   const root = document.getElementById('photoStudio');
   const trigger = document.getElementById('photoButton');
   if (!root || !trigger) return { open() {}, close() {}, isOpen: () => false };
@@ -1021,6 +1021,8 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
   function openStudio() {
     if (open) return;
     open = true;
+    onOpen?.();
+    avatar?.holdPhone?.(false);
     closeAllPopovers();
     savedTimeMode = getTimeMode ? getTimeMode() : 'day';
     savedWeatherMode = getWeatherMode ? getWeatherMode() : 'clear';
@@ -1050,6 +1052,7 @@ export function createPhotoStudio({ stage, world, rig, player, avatar = null, so
     open = false;
     applyLens();
     avatar?.poseSelfie?.(false);
+    avatar?.holdPhone?.(false);
     closeAllPopovers();
     document.body.classList.remove('photo-mode');
     root.hidden = true;

@@ -130,7 +130,6 @@ export function createPhone(root, accounts = [], { write, photo } = {}) {
     const b = e.target.closest('.app');
     if (!b) return;
     if (b.dataset.app === 'camera') {
-      toggle(false);
       photo?.();
       return;
     }
