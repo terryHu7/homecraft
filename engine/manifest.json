@@ -1,5 +1,5 @@
 {
- "version": "0.3.0",
+ "version": "0.3.1",
  "files": {
   "UPDATING.md": "3610e90103a6c284e8e2574f5577833e93b98e3525ad70664afa7537501d4cc7",
   "assets/apps/github.webp": "d7304a720ea1017959ac6b76a83267c52f014e9ffaba65554f536f2964f57697",
@@ -26,7 +26,7 @@
   "hud.js": "40ab980dd2b7c632b575fc02d540e1327f806d5f1e1b282047f0f1d2939ca8ce",
   "input.js": "f79a9b19245b8a919458ff00a62349c8a08db1d6e25a18be0e3f648d2ea7156c",
   "lang.js": "d1add2c899234eb45dc122d966b24a2fa1bb972e792f3baf5d0b23e2488ce8b2",
-  "main.js": "f3ed05da7999b7b166df1fd4ea059587faf51f60edfbb0a713f8e2dcc3f6cfe4",
+  "main.js": "cb2f8d35a00232629aa65f49fccdd13ba26c4421000dc498bf6a85613fb152c3",
   "plugins.js": "0a291af44860930178f27d5fd08accf4e96a52b6d7e10ec640dc82252945946d",
   "portal.js": "b2d4951f903ff4bff0ac263dee8fc680ed72d6019910aeaabf4c1012e50427c0",
   "style.css": "9bba849ef853d2849ee53828c7247215bdcb5f2d7a69f992ba247cbecfe4bd7f",
@@ -38,8 +38,8 @@
   "ui/loading.js": "4e09d26591dc3f382f9ef6ab47e36156f1941772bc6eb161093ad8bd95e8e7ca",
   "ui/mailbox.js": "cd0706252070b5cb4e0049593751106bb987bdb09be351fca943588a6acbe9bf",
   "ui/minimap.js": "c7fbd1aa262ae528ea7d9ba55ad3cf16ff4cf1a19a49736f88942f8f3b859b9d",
-  "ui/phone.js": "b19c70d99de65ffbc22ee9c46ff7714b191f1f382323a08c0e34726a19faa77e",
-  "ui/photo.js": "4629601a9ff498de597240a8645dcb610b289e3768c58283991bd1818ed0fc1c",
+  "ui/phone.js": "dbee9fafa7e2262c034141fcc4b246f6e3f013a32da06caed89976b1e8a80b69",
+  "ui/photo.js": "6ab5a5f968d84b5e9c2dfb6c01671b4b31342561eed82afb444e29c07b640f12",
   "ui/sound.js": "4a4a980ec5bfbc9681a79a3fad28d61d24e0995a10329216177d81e8ed5373f6",
   "ui/workbench.js": "1d06f321d9aa157616f49ac0baa96f8e6701331df92566d24662b909624607e9",
   "ui/worlds.js": "d232a746e4a1612c6ebfc2fcd04f798bef0df371ac4cc17287979c2a95e8c702",
