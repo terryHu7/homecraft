@@ -210,8 +210,7 @@ body.quiet #hud { opacity: 0; pointer-events: none; transition: opacity 1.6s eas
 @media (pointer: coarse) { #prompt kbd { display: none; } #prompt { padding-left: 10px; } }
 
 /* ---------- Phone, bottom right like GTA ---------- */
-/* It slides up and back. The home screen holds one app per public account;
-   an app opens a card that says where its link goes. */
+/* Account destinations appear in the gap above the app grid. */
 #phone {
   --s: 1;
   position: fixed; right: 30px; bottom: 26px; z-index: 15; width: 232px; height: 478px; padding: 8px;
@@ -240,34 +239,32 @@ body.quiet #hud { opacity: 0; pointer-events: none; transition: opacity 1.6s eas
 #phone .today { margin-top: 18px; text-align: center; }
 #phone .today span { font-size: 12px; opacity: .88; letter-spacing: .5px; }
 #phone .today b { display: block; margin-top: 2px; font: 600 60px/1 var(--text); letter-spacing: 1px; }
-#phone .apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px 6px; margin-top: 40px; padding: 0 16px; }
-#phone .app { display: grid; justify-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-shadow: inherit; cursor: pointer; }
-#phone .app:active .tile { transform: scale(.92); }
+#phone .apps { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px 6px; margin-top: 40px; padding: 0 16px; }
+#phone .app { display: grid; justify-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-shadow: inherit; text-decoration: none; cursor: pointer; }
+#phone .app[aria-disabled="true"] { cursor: default; }
+#phone .app[aria-disabled="true"] > :not(.app-tip) { opacity: .65; }
+#phone .app-tip {
+  position: absolute; z-index: 1; bottom: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%); max-width: calc(100% - 32px); padding: 6px 10px;
+  display: flex; align-items: baseline; gap: 5px; width: max-content;
+  border-radius: 8px; background: var(--ink); color: var(--gui);
+  font: 600 12px/1.25 var(--text); text-align: left; overflow-wrap: anywhere;
+  visibility: hidden; pointer-events: none;
+}
+#phone .app:focus-visible .app-tip { visibility: visible; }
+@media (hover: hover) {
+  #phone .app:hover .app-tip { visibility: visible; }
+  #phone .apps:has(.app:hover) .app:not(:hover) .app-tip { visibility: hidden; }
+}
+#phone .app:not([aria-disabled]):active .tile { transform: scale(.92); }
 #phone button:focus-visible, #phone a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 #phone .tile { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--tile); color: var(--ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -2px 0 rgba(0, 0, 0, .12), 0 3px 8px rgba(0, 0, 0, .28); }
 #phone .tile span { width: 32px; height: 32px; image-rendering: pixelated; background: center / contain no-repeat; }
 #phone .tile b { font: 800 12px/1 var(--text); letter-spacing: -.3px; text-shadow: none; }
 #phone .tile.real { background: var(--tile) center / cover no-repeat; box-shadow: 0 3px 8px rgba(0, 0, 0, .28); }
-/* The home indicator is also the way back to the home screen. */
+/* The home indicator puts the phone away. */
 #phone .bar { position: absolute; bottom: 4px; left: 50%; width: 120px; height: 14px; margin-left: -60px; padding: 0; border: 0; background: none; cursor: pointer; }
 #phone .bar::before { content: ""; position: absolute; left: 14px; right: 14px; top: 6px; height: 4px; border-radius: 2px; background: currentColor; opacity: .75; }
-#phone .home[hidden], #phone .card[hidden] { display: none; }
-/* An opened app: one centred group on a quiet page, white space all round. */
-#phone .card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 18px 30px; background: var(--gui); color: var(--ink); text-align: center; text-shadow: none; animation: open-app .22s cubic-bezier(.2, .8, .3, 1); }
-@keyframes open-app { from { transform: scale(.86); opacity: 0; } }
-#phone .back { position: absolute; left: 12px; top: 44px; width: 30px; height: 30px; padding: 0 0 2px; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); font: 600 20px/1 var(--text); cursor: pointer; }
-#phone .card .tile { width: 60px; height: 60px; border-radius: 16px; box-shadow: 0 6px 16px rgba(0, 0, 0, .18); }
-#phone .card h3 { margin: 10px 0 0; font: 600 16px/1.2 var(--text); }
-#phone .who { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 16px 0 0; font: 600 13px/1.2 var(--text); }
-#phone .who img { width: 22px; height: 22px; border-radius: 6px; image-rendering: pixelated; }
-#phone .handle { margin: 4px 0 0; max-width: 100%; font: 400 12px/1.35 var(--text); color: var(--ink-soft); overflow-wrap: anywhere; }
-#phone .note { margin: 12px 0 0; font: 400 12px/1.5 var(--text); color: var(--ink); }
-#phone .note:empty, #phone .where:empty { display: none; }
-#phone .where { margin: 6px 0 0; max-width: 100%; font: 400 11px/1.4 var(--text); color: var(--ink-soft); overflow-wrap: anywhere; }
-#phone .go { display: inline-flex; align-items: center; justify-content: center; min-width: 150px; height: 40px; margin: 22px 0 0; padding: 0 20px; border-radius: 20px; background: var(--tile); color: var(--ink); font: 600 14px/1 var(--text); text-decoration: none; }
-#phone .go:active { transform: translateY(1px); }
-#phone .in-app .status { color: var(--ink); text-shadow: none; position: relative; z-index: 1; }
-#phone .in-app .bar::before { background: var(--ink); }
 body.phone-on #prompt { right: 286px; }
 @media (max-height: 640px) { #phone { --s: .82; } body.phone-on #prompt { right: 246px; } }
 @media (max-height: 480px) { #phone { --s: .6; } body.phone-on #prompt { right: 190px; } }
@@ -709,10 +706,6 @@ body.plain .about { margin: 16px auto; }
   .about p { font-size: 14px; line-height: 1.5; margin-bottom: 6px; }
   .about-foot .mc-button { min-height: 36px; }
 }
-/* The phone's mail card: write here instead of leaving for a mail app. */
-#phone .write { display: block; margin: 10px auto 0; height: 34px; padding: 0 18px; border: 0; border-radius: 17px; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); font: 600 13px/1 var(--text); }
-#phone .write[hidden] { display: none; }
-
 /* ---------- An about card without a photo ---------- */
 /* The text takes the whole card. */
 .about:not(:has(> .portrait)) { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
@@ -779,7 +772,6 @@ dialog#panel[data-station="portal"] { width: min(620px, calc(100vw - 40px)); hei
 @media (max-width: 360px) {
   #minimap { width: 104px; height: 104px; }
 }
-#phone .go[hidden] { display: none; }
 
 /* ---------- ?debug ---------- */
 #debugStats {

@@ -311,8 +311,8 @@ async function boot() {
   const popOut = document.createElement('a');
   popOut.className = 'pop-out'; popOut.target = '_blank'; popOut.rel = 'noopener'; popOut.textContent = '↗'; popOut.hidden = true;
   panel.querySelector('header .close').before(popOut);
-  let openStation = null;
-  function openPage(id) {
+  let openStation = null, checkPageDistance = true;
+  function openPage(id, { closeOnLeave = true } = {}) {
     if (id === 'portal') { openPortal(); return; }
     if (!publicStations.some(s => s.id === id)) return;
     const page = pageEl(id);
@@ -323,6 +323,7 @@ async function boot() {
     photoStudio.close();
     togglePhone(false);
     openStation = id;
+    checkPageDistance = closeOnLeave;
     panel.dataset.station = id;
     $('#panelTitle').textContent = page.querySelector('h2').textContent;
     panel.querySelector('header .icon').style.backgroundImage = `url(${icon(publicStations.find(s => s.id === id).icon || id).url})`;
@@ -751,7 +752,7 @@ async function boot() {
   const photoStudio = createPhotoStudio({
     stage, world, rig, player, avatar, sound, setTimeMode, getTimeMode: () => timeMode, setWeatherMode, getWeatherMode: () => weatherMode, config,
     onOpen() {
-      togglePhone(false, { silent: true });
+      togglePhone(false, { restoreFocus: false, silent: true });
       closePage();
       toggleWeatherMenu(false);
       minimap.toggleBig(false);
@@ -791,10 +792,11 @@ async function boot() {
   // list, so the text page and the phone share one reviewed source.
   const accounts = () => [...document.querySelectorAll('#pages [data-station="contact"] li[data-app]')].map(li => {
     const link = li.querySelector('a');
-    return { id: li.dataset.app, name: li.querySelector('span').textContent.trim(), href: link?.getAttribute('href')?.trim() ? link.href : '', handle: link?.textContent.trim() || '', note: li.querySelector('p')?.textContent.trim() || '' };
+    return { id: li.dataset.app, name: li.querySelector('span').textContent.trim(), href: link?.getAttribute('href')?.trim() ? link.href : '', handle: link?.textContent.trim() || '' };
   });
   const phone = createPhone($('#phone'), accounts(), {
-    write: pageEl('mailbox') ? () => openPage('mailbox') : null,
+    close: () => togglePhone(false),
+    write: pageEl('mailbox') ? () => openPage('mailbox', { closeOnLeave: false }) : null,
     photo: () => photoStudio.open(),
   });
   phoneReady = true;
@@ -809,10 +811,12 @@ async function boot() {
     const s = publicStations.find(s => s.id === id);
     if (s) dockButton(() => nameOf(s), s.icon || s.id, () => go(s.id)).dataset.station = s.id;
   }
-  function togglePhone(on = !phone.up, { silent = false } = {}) {
+  function togglePhone(on = !phone.up, { restoreFocus = true, silent = false } = {}) {
     if (on === phone.up) return;
+    const shouldRestoreFocus = restoreFocus && !on && $('#phone').contains(document.activeElement);
     if (on) { rig.skipIntro(); closePage(); photoStudio.close(); }
     phone.toggle(on);
+    if (shouldRestoreFocus) phoneButton?.focus({ preventScroll: true });
     phoneButton?.setAttribute('aria-pressed', String(on));
     phoneButton?.classList.toggle('on', on);
     document.body.classList.toggle('phone-on', on);
@@ -850,7 +854,7 @@ async function boot() {
   const input = createInput(stage.renderer.domElement, {
     blocked: isBlocked,
     shortcutsBlocked: isShortcutsBlocked,
-    escape: () => { if (plugins.closeTopOverlay()) return; if (photoStudio.isOpen()) photoStudio.close(); else if (weatherMenuOpen()) toggleWeatherMenu(false, true); else if (minimap.isBigOpen()) minimap.toggleBig(false); else if (panel.open) closePage(); else if (phone.up) { if (!phone.back()) togglePhone(false); } else toggleWeb(false); },
+    escape: () => { if (plugins.closeTopOverlay()) return; if (photoStudio.isOpen()) photoStudio.close(); else if (weatherMenuOpen()) toggleWeatherMenu(false, true); else if (minimap.isBigOpen()) minimap.toggleBig(false); else if (panel.open) closePage(); else if (phone.up) togglePhone(false); else toggleWeb(false); },
     pluginKey: (k, e) => plugins.handleKey(k, e, { blocked: isBlocked(), shortcutsBlocked: isShortcutsBlocked() }),
     interact: () => {
       const s = nearestTarget();
@@ -1030,7 +1034,7 @@ async function boot() {
     flightPad?.show(player.flying && !player.piloting && !paused && !rig.introActive && !phone.up);
 
     // A page closes itself once the player walks away from where it belongs.
-    if (openStation && openStation !== 'portal') {
+    if (checkPageDistance && openStation && openStation !== 'portal') {
       const st = STATIONS.find(st => st.id === openStation);
       if (st && targetDistance(st) > 3.5) closePage();
     }
