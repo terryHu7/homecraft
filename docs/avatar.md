@@ -1,11 +1,39 @@
-# Character and Skin
+# Avatar, Accessories, and Skin
 
 Opening a website directly uses its configured character. Visiting another website through a portal keeps the departure skin, including across reloads and further portal visits. Opening a website directly again uses that website's character.
 
-## AI Implementation Requirements
+## 3D Hairstyles, Hats, and Wearables
 
-1. Use a **64×64 PNG skin with standard four-pixel-wide arms**, save it as `assets/me.png`, and set `skin: 'assets/me.png'` in `home.config.js`. Use `assets/skin-template.png` as a reference. The 64×32 and slim three-pixel-arm formats are not supported.
-2. Keep the engine's body size, UVs, joints and animations. The character is 1.8 m tall; a hat can go on the head's second layer. Only this PNG travels cross-site. There is no cross-site protocol for a clothing second layer, separate accessories, custom rigs or models.
+Build hairstyles, hats, scarves, and other wearables as separate 3D meshes attached to the avatar's joints, reserving the 64×64 PNG skin for colors and flat surface details. The skin's second head layer is still a flat cube and cannot represent projecting fringes, hat brims, tapered crowns, or draped parts.
+
+![Avatar accessory presets in front, side, and rear views](images/avatar-accessories.webp)
+
+### Quick Start
+
+1. Copy [examples/avatar-accessories/](../examples/avatar-accessories/) to `world/plugins/avatar-accessories/`.
+2. Enable it in `home.config.js`:
+
+   ```js
+   plugins: [{ id: 'avatar-accessories', style: 'short-hair' }],
+   ```
+
+   Available presets: `'short-hair'`, `'ponytail'`, and `'winter'` (Santa hat and scarf with walking motion).
+3. Reload the site and tune the box coordinates, colors, or motion parameters in the copied `index.js`.
+
+### Attachment, Coordinates, and Motion
+
+- **Joints and batching**: Attach head wearables to `host.avatar.head` and torso wearables to `host.avatar.body` inside [plugin setup](plugins.md). Child meshes follow animations and hide automatically in first person. Batch static boxes into `THREE.InstancedMesh`, call `host.world.lighting.apply(mesh)` so custom `MeshLambertMaterial` parts receive baked interior lighting, and dispose of meshes, geometries, and materials when the plugin stops.
+- **Pixel coordinates**: One skin pixel is `1.8 / 32` meters, with +Y up and +Z forward.
+  - `avatar.head`: origin at the neck; head spans `±4` px in X/Z and `0–8` px in Y (add `0.5` px per face for the second layer).
+  - `avatar.body`: origin at the feet; torso spans `±4` px in X, `12–24` px in Y, and `±2` px in Z (neck sits at `y = 24` px).
+- **Secondary motion**: Split soft or hanging parts (such as a hat tip, scarf tail, or ponytail) into a pivoted child mesh and animate them in `setup().update(dt)` with zero per-frame allocations. Skip animation when `prefers-reduced-motion: reduce` matches.
+- **Portal visitors**: Only the 64×64 PNG travels across portals. Check `(await wornSkin()).carried` from `@engine/traveller.js` to keep personal accessories on the site's own character; shared seasonal or event wearables may omit this check to apply to visitors as well.
+- **Verification**: Check front, side, and rear views on desktop and mobile—including walking and head turns—for silhouette, clearance, and unobstructed eyes. Run `npm run check` with the plugin enabled.
+
+## Skin Requirements
+
+1. For a custom skin, use a **64×64 PNG with standard four-pixel-wide arms**. Save it as `assets/me.png` and set `skin: 'assets/me.png'` in `home.config.js`. Use `assets/skin-template.png` as a reference. The 64×32 and slim three-pixel-arm formats are not supported.
+2. Keep the engine's 1.8 m base model, UVs, joints and animations intact. For a skin-only request, paint the PNG within the existing UV layout.
 3. Load custom skins through configuration and keep the released `engine/world/skin.js`. On every receiver, `skin=default` means Homecraft's default green-hoodie character.
 4. PNG files are capped at **18,000 bytes**, at most 24,000 characters when encoded. The engine checks the PNG signature, the IHDR size and the decoded image, then redraws it without metadata before carrying it.
 5. The player model uses the result of `traveller.wornSkin()`. The about card, phone profile and Dock avatar retain the website author's information. `setup()` must not replace the received visitor skin.

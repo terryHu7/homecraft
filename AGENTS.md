@@ -188,7 +188,14 @@ Implementation examples: `world/build.js` (empty island with trees), `examples/t
 - Use the same Chinese and English names across the UI, README files, documentation, issue forms and screenshots: `传送门 / Portal`, `申请收录 / Request listing`, `查看全部 / View all`. Keep spelling and capitalization consistent; do not rename the listing request to "Add my home" or "Add my website". When changing a label, check synced copies and screenshots as well.
 - Site name, logo, and one-line tagline go in `homecraft.json` ([docs/site-metadata.md](docs/site-metadata.md)). `logo` is for site branding; the avatar skin is set by `config.skin`. When changing the site name, also update `<title>` and sharing metadata.
 - The Dock defaults to "Home page, About, Guestbook, Phone". Order is set by `dock` in `home.config.js`, maximum 9 items. The home page (`data-station="blog"`) embeds the user-provided website; when changing `data-embed`, also update the link in the body text.
-- Avatar follows [docs/avatar.md](docs/avatar.md): only replace the 64×64 PNG skin (`config.skin`); do not change the default model.
+
+## Avatar
+
+- **Build hairstyles, hats, scarves, and other wearables as 3D meshes by default.** Give them distinct geometry beyond the base cube (layered locks, projecting brims, tapered crowns, draped tails); do not rely on painting the skin, using the head's second layer, or wrapping the head in an oversized box.
+- Keep the base model, joints, and animations intact. Attach parts in a site plugin (`host.avatar.head` for hair and hats, `host.avatar.body` for scarves and backpacks), batch static parts with `THREE.InstancedMesh`, and call `host.world.lighting.apply(mesh)` so custom materials match interior lighting. See [examples/avatar-accessories/index.js](examples/avatar-accessories/index.js) and [docs/avatar.md](docs/avatar.md).
+- For flexible parts (hat tails, scarf ends, ponytails), mount them on a child pivot and drive subtle motion from `setup().update(dt)` with zero per-frame allocations, disabled under `prefers-reduced-motion: reduce`.
+- Use the 64×64 PNG (`config.skin`) for colors, flat details, and explicit skin-only requests. Only the skin travels through portals; skip personal accessories when `(await wornSkin()).carried` is true.
+- Inspect front, side, and rear views—while standing, walking, and turning the head—to verify silhouette, clearance, and unobstructed eyes.
 
 ## Guestbook
 
