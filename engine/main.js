@@ -121,7 +121,7 @@ async function boot() {
   const quality = detectQuality();
   progress(0.12);
   await nextFrame();
-  const stage = createStage($('#world'), quality);
+  const stage = createStage($('#world'), quality, { aurora: config.aurora !== false });
   bootRenderer = stage.renderer;
   bootPhase = 'world';
   progress(0.3);
@@ -892,6 +892,7 @@ async function boot() {
   // The web is normally hidden, so include it in warmup explicitly; otherwise
   // its shader would compile on the first zip.
   player.web.position.set(0, -30, 0); player.web.visible = true;
+  stage.warmup(true);
   atmosphere.warmup(true);
   weatherFx.warmup(true);
   pool.warmup(true);
@@ -921,6 +922,7 @@ async function boot() {
   stage.camera.layers.mask = cameraMask;
   for (const [object, culled] of warmObjects) object.frustumCulled = culled;
   player.web.visible = false;
+  stage.warmup(false);
   atmosphere.warmup(false);
   weatherFx.warmup(false);
   pool.warmup(false);

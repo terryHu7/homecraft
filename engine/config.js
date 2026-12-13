@@ -16,6 +16,8 @@ const DEFAULTS = {
   // ('day', 'night', …), or 'auto' for Live. A clear day by default, since a
   // world without lamps is too dark to walk around at night.
   start: { weather: 'clear', time: 'day' },
+  // Northern aurora on clear and snowy nights; set false to disable.
+  aurora: true,
   // The Dock, in order: ids of the pages in index.html (data-station), and 'phone'.
   dock: ['blog', 'about', 'mailbox', 'phone'],
   // Notes from the mailbox: `endpoint` is your deployed backend/mailbox Worker;
