@@ -4,29 +4,30 @@ Opening a website directly uses its configured character. Visiting another websi
 
 ## 3D Hairstyles, Hats, and Wearables
 
-Build hairstyles, hats, scarves, and other wearables as separate 3D meshes attached to the avatar's joints, reserving the 64×64 PNG skin for colors and flat surface details. The skin's second head layer is still a flat cube and cannot represent projecting fringes, hat brims, tapered crowns, or draped parts.
+By default, Homecraft uses the plain square base avatar with no 3D hair or accessories attached (`plugins: []`). When you want to add a hairstyle, hat, scarf, or other wearable, build it as separate 3D meshes attached to the avatar's joints, reserving the 64×64 PNG skin for colors and flat surface details. The skin's second head layer is still a flat cube and cannot represent projecting fringes, hat brims, tapered crowns, or draped parts.
 
-![Avatar accessory presets in front, side, and rear views](images/avatar-accessories.webp)
+![3D hat and scarf wearable example in front, side, and rear views](images/avatar-accessories.webp)
 
-### Quick Start
+### Quick Start (Reference Example)
+
+[examples/avatar-accessories/](../examples/avatar-accessories/) demonstrates attaching a 3D Santa hat and scarf to `avatar.head` and `avatar.body` with walking motion. Use it as a starting point for custom hairstyles, hats, or wearables:
 
 1. Copy [examples/avatar-accessories/](../examples/avatar-accessories/) to `world/plugins/avatar-accessories/`.
 2. Enable it in `home.config.js`:
 
    ```js
-   plugins: [{ id: 'avatar-accessories', style: 'short-hair' }],
+   plugins: ['avatar-accessories'],
    ```
 
-   Available presets: `'short-hair'`, `'ponytail'`, and `'winter'` (Santa hat and scarf with walking motion).
-3. Reload the site and tune the box coordinates, colors, or motion parameters in the copied `index.js`.
+3. Reload the site and replace or tune the box coordinates, colors, and motion parameters in the copied `index.js`.
 
 ### Attachment, Coordinates, and Motion
 
-- **Joints and batching**: Attach head wearables to `host.avatar.head` and torso wearables to `host.avatar.body` inside [plugin setup](plugins.md). Child meshes follow animations and hide automatically in first person. Batch static boxes into `THREE.InstancedMesh`, call `host.world.lighting.apply(mesh)` so custom `MeshLambertMaterial` parts receive baked interior lighting, and dispose of meshes, geometries, and materials when the plugin stops.
+- **Joints and batching**: Attach head wearables to `host.avatar.head` and torso wearables (scarves, backpacks, or shoulder-draped parts) to `host.avatar.body` inside [plugin setup](plugins.md). Child meshes follow animations and hide automatically in first person. Batch static boxes into `THREE.InstancedMesh`, call `host.world.lighting.apply(mesh)` so custom `MeshLambertMaterial` parts receive baked interior lighting, and dispose of meshes, geometries, and materials when the plugin stops.
 - **Pixel coordinates**: One skin pixel is `1.8 / 32` meters, with +Y up and +Z forward.
   - `avatar.head`: origin at the neck; head spans `±4` px in X/Z and `0–8` px in Y (add `0.5` px per face for the second layer).
   - `avatar.body`: origin at the feet; torso spans `±4` px in X, `12–24` px in Y, and `±2` px in Z (neck sits at `y = 24` px).
-- **Secondary motion**: Split soft or hanging parts (such as a hat tip, scarf tail, or ponytail) into a pivoted child mesh and animate them in `setup().update(dt)` with zero per-frame allocations. Skip animation when `prefers-reduced-motion: reduce` matches.
+- **Secondary motion**: Split soft or hanging parts (such as a hat tip, scarf tail, or long hair) into a pivoted child mesh and animate them in `setup().update(dt)` with zero per-frame allocations. Skip animation when `prefers-reduced-motion: reduce` matches.
 - **Portal visitors**: Only the 64×64 PNG travels across portals. Check `(await wornSkin()).carried` from `@engine/traveller.js` to keep personal accessories on the site's own character; shared seasonal or event wearables may omit this check to apply to visitors as well.
 - **Verification**: Check front, side, and rear views on desktop and mobile—including walking and head turns—for silhouette, clearance, and unobstructed eyes. Run `npm run check` with the plugin enabled.
 
