@@ -94,7 +94,8 @@ One block = 1 meter. x points east, z points south, y points up; the opening sho
 | `PORTAL` | | `{ x, z, yaw }`: position and facing of the portal. Appears as a frameless blue vortex, ~1.7 m wide and ~2.6 m tall. yaw is one of 0, π/2, π, −π/2, where 0 faces south. Place on land with 3 m of clear space in front for arriving visitors |
 | `PETS` | | `{ cat: {…}, dog: {…} }`: `anchors: [[x,z],…]` are roaming positions; `within(x,z)` can restrict roaming area; `home: [x,z]` is the initial resting position |
 | `HOUSE` | | `{ x0, x1, z0, z1, height }`: enterable house. When the character enters, walls blocking the camera (`wallN/S/E/W` groups) and the roof (`roof` group) auto-hide. The roof is walkable; doorways need 2 blocks wide and 3 blocks tall; when taking off indoors, the character exits via the `EXIT` / `DOORWAY` defined exits |
-| `POOL` | | `{ x0, x1, z0, z1, water, bed }`: swimmable pool (loads pool.js). See also `POOL_LADDER`, `POOL_LAMPS` |
+| `POOL` | | `{ x0, x1, z0, z1, water, bed }`: swimmable pool (loads pool.js). See also `POOL_LADDER`, `POOL_LAMPS`. An optional `ellipse: { x, z, rx, rz }` draws the surface as an ellipse instead of a rectangle, and `hidden: true` keeps the swimming parameters without drawing a surface |
+| `isWater(x, z)` | | Optional predicate marking every lake and river as water. The swimmer can enter any cell it returns true for and climbs out at the nearest shore; navigation only blocks those cells. Defaults to the `POOL` rectangle |
 | `floorAt(x, z)` | | Returns the floor height at the given position, used for stairs and upper floors. Defaults to 0 if undefined |
 | `INTRO` | | `{ pos, portrait, look }`: opening camera shot, defaults to starting from above the island at an angle |
 | `LIGHT_VOLUME`, `SHELTER` | | Bounds for baked lighting and rain/snow occlusion maps, calculated from `ISLAND` by default |

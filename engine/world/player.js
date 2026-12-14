@@ -23,7 +23,9 @@ const STATIONS = L.STATIONS || [], SPAWN = L.SPAWN || { x: 0, z: 0, heading: Mat
 const HOUSE = L.HOUSE || null, POOL = L.POOL || null;
 const POOL_LADDER = L.POOL_LADDER || { x0: Infinity, x1: -Infinity, z: 0 };
 const inHouse = HOUSE ? (x, z) => x >= HOUSE.x0 && x < HOUSE.x1 && z >= HOUSE.z0 && z < HOUSE.z1 : () => false;
-const inPool = POOL ? (x, z) => x >= POOL.x0 && x < POOL.x1 && z >= POOL.z0 && z < POOL.z1 : () => false;
+// A world may provide isWater(x,z): then any lake or river can be swum in.
+const allWater = typeof L.isWater === 'function' ? L.isWater : null;
+const inPool = allWater || (POOL ? (x, z) => x >= POOL.x0 && x < POOL.x1 && z >= POOL.z0 && z < POOL.z1 : () => false);
 const DOORWAY = L.DOORWAY || [];
 const EXIT = L.EXIT || (HOUSE && { x: (HOUSE.x0 + HOUSE.x1) / 2, z: HOUSE.z1 + 2.5 });
 
@@ -199,6 +201,12 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, onArrive
   }
   // The body stays a little clear of the walls, and of the ladder's rungs.
   function inPoolBounds(x, z, c = WATER) {
+    if (allWater) {
+      // Any lake or river: keep the swimmer inside the island and in water.
+      x = Math.min(ISLAND.x1 - EDGE, Math.max(ISLAND.x0 + EDGE, x));
+      z = Math.min(ISLAND.z1 - EDGE, Math.max(ISLAND.z0 + EDGE, z));
+      return allWater(x, z) ? { x, z } : { x: pos.x, z: pos.z };
+    }
     x = Math.min(POOL.x1 - EDGE, Math.max(POOL.x0 + EDGE, x));
     z = Math.min(POOL.z1 - EDGE, Math.max(POOL.z0 + EDGE, z));
     if (c > -1.9 && x > POOL_LADDER.x0 - 0.3 && x < POOL_LADDER.x1 + 0.3) z = Math.max(z, POOL_LADDER.z + 0.32);
@@ -217,6 +225,17 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, onArrive
   }
   // Pushing against a side: the way out there, if there is one.
   function wallExit(dx, dz) {
+    if (allWater) {
+      // Any shore: push towards dry land and climb out at the water's edge.
+      const len = Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len;
+      for (let d = 0.6; d <= 2.6; d += 0.3) {
+        const x = pos.x + ux * d, z = pos.z + uz * d;
+        if (!allWater(x, z) && nav.canStand(x, z)) {
+          return { edge: { x: pos.x + ux * (d - 0.25), z: pos.z + uz * (d - 0.25) }, out: { x, z }, ox: ux, oz: uz };
+        }
+      }
+      return null;
+    }
     const ladderSide = pos.x > POOL_LADDER.x0 - 0.3 && pos.x < POOL_LADDER.x1 + 0.3;
     const north = (ladderSide ? POOL_LADDER.z + 0.32 : POOL.z0 + EDGE) + 0.06;
     if (dz < -0.5 && pos.z < north) return exitAt(pos.x, POOL.z0, 0, -1);
@@ -569,8 +588,9 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, onArrive
       ({ x: dx, z: dz } = steer(input, cameraYaw));
       // Walking (or jumping) off the deck into the pool dives in.
       const l = Math.hypot(dx, dz);
-      if (!island && inPool(pos.x + dx / l * 0.7, pos.z + dz / l * 0.7) &&
-        pos.x > POOL.x0 - 1.2 && pos.x < POOL.x1 + 1.2 && pos.z > POOL.z0 - 1.2 && pos.z < POOL.z1 + 1.2) { diveIn(dx / l, dz / l); return; }
+      // With a world-wide water map the rectangle guard is irrelevant.
+      const nearPool = allWater || (pos.x > POOL.x0 - 1.2 && pos.x < POOL.x1 + 1.2 && pos.z > POOL.z0 - 1.2 && pos.z < POOL.z1 + 1.2);
+      if (!island && nearPool && inPool(pos.x + dx / l * 0.7, pos.z + dz / l * 0.7)) { diveIn(dx / l, dz / l); return; }
     } else if (path?.length) {
       // Consume reached waypoints in this frame so a turn does not insert a
       // stop/start tick. Corners still finish within 3.5 cm to clear door jambs.
