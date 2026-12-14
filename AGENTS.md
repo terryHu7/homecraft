@@ -188,7 +188,15 @@ Implementation examples: `world/build.js` (empty island with trees), `examples/t
 - Use the same Chinese and English names across the UI, README files, documentation, issue forms and screenshots: `传送门 / Portal`, `申请收录 / Request listing`, `查看全部 / View all`. Keep spelling and capitalization consistent; do not rename the listing request to "Add my home" or "Add my website". When changing a label, check synced copies and screenshots as well.
 - Site name, logo, and one-line tagline go in `homecraft.json` ([docs/site-metadata.md](docs/site-metadata.md)). `logo` is for site branding; the avatar skin is set by `config.skin`. When changing the site name, also update `<title>` and sharing metadata.
 - The Dock defaults to "Home page, About, Guestbook, Phone". Order is set by `dock` in `home.config.js`, maximum 9 items. The home page (`data-station="blog"`) embeds the user-provided website; when changing `data-embed`, also update the link in the body text.
-- Avatar follows [docs/avatar.md](docs/avatar.md): only replace the 64×64 PNG skin (`config.skin`); do not change the default model.
+
+## Avatar
+
+- **Keep the default plain cube head with no 3D hair or wearables unless the user asks for them.** By default, the character uses the original square base model with details painted on the 64×64 skin (`config.skin`). Do not attach 3D hairstyles or accessories automatically.
+- **When the user requests a hairstyle, hat, scarf, or other wearable, build it as a 3D mesh** with distinct geometry beyond the base cube (layered locks, projecting brims, tapered crowns, draped tails); do not rely on painting the skin, using the head's second layer, or wrapping the head in an oversized box unless the user asks for a skin-only change.
+- Keep the base model, joints, and animations intact. Attach parts in a site plugin (`host.avatar.head` for hair and hats, `host.avatar.body` for scarves, backpacks, and shoulder-draped parts), batch static parts with `THREE.InstancedMesh`, and call `host.world.lighting.apply(mesh)` so custom materials match interior lighting. See the reference plugin [examples/avatar-accessories/index.js](examples/avatar-accessories/index.js) (Santa hat and scarf) and [docs/avatar.md](docs/avatar.md).
+- For flexible parts (hat tails, scarf ends, long hair), mount them on a child pivot and drive subtle motion from `setup().update(dt)` with zero per-frame allocations, disabled under `prefers-reduced-motion: reduce`.
+- Use the 64×64 PNG (`config.skin`) for colors, flat details, and explicit skin-only requests. Only the skin travels through portals; skip personal accessories when `(await wornSkin()).carried` is true.
+- Inspect front, side, and rear views—while standing, walking, and turning the head—to verify silhouette, clearance, and unobstructed eyes.
 
 ## Guestbook
 
