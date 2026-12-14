@@ -162,7 +162,111 @@ const SKY_FRAGMENT = /* glsl */`
   }
 `;
 
-export function createStage(container, quality) {
+const AURORA_VERTEX = /* glsl */`
+  uniform float uTime;
+  varying vec3 vSky;
+  varying vec4 vBands;
+
+  void main() {
+    float x = position.x;
+    // Gentle high-altitude northern ribbons with calm, slow lateral drift.
+    float t = uTime * 0.038;
+    float bend = x * 3.4 + 0.75 * sin(x * 2.4 - t * 0.6) + 0.42 * t;
+    float pleat = x * 10.8 + 1.25 * sin(bend + t * 0.38) - t * 0.75;
+    float folds = 0.5 + 0.26 * cos(pleat + t * 0.85) + 0.24 * sin(pleat * 1.55 + t * 0.65);
+
+    // Keep the lower edge calmly above the horizon and buildings.
+    float nearEdge = 0.222 + 0.028 * cos(bend - 0.25) + 0.011 * cos(pleat)
+                   + 0.004 * sin(2.0 * pleat + t) * folds;
+    float farEdge = 0.258 + 0.025 * sin(x * 3.0 + t * 0.52 + 0.9)
+                  + 0.010 * sin(x * 6.8 - t * 0.65 + 0.55 * cos(bend));
+
+    // Organic pockets along the arc so the ribbon breathes rather than forming a solid wall.
+    float pockets = 0.60 + 0.26 * cos(x * 5.2 + t * 0.7 - 0.35) + 0.14 * sin(pleat + 1.1);
+    vBands = vec4(nearEdge, farEdge, pockets, folds);
+
+    // Narrow horizontal envelope with slight natural asymmetry leaves open sky on both sides.
+    float sideFade = 1.0 - smoothstep(0.20, 0.72, abs(x - 0.04));
+
+    // Match the sky dome's depth so weather-dependent camera far planes never clip the aurora.
+    float y = mix(min(nearEdge, farEdge) - 0.055, max(nearEdge, farEdge) + 0.22, uv.y);
+    vec3 dir = vec3(sin(x), y, -cos(x));
+    vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * dir, 1.0);
+    gl_Position = p.xyww;
+    vSky = vec3(x, y, sideFade);
+  }
+`;
+
+const AURORA_FRAGMENT = /* glsl */`
+  uniform float uTime;
+  uniform float uStrength;
+  uniform float uMist;
+  varying vec3 vSky;
+  varying vec4 vBands;
+
+  // Interpolate random columns and fade fine rays below a pixel in width.
+  float noise1D(float x) {
+    vec2 p = fract((floor(x) + vec2(0.0, 1.0)) * 0.1031);
+    p *= p + 33.33;
+    p = fract(p * (p + p));
+    float v = mix(p.x, p.y, smoothstep(0.0, 1.0, fract(x)));
+    return mix(v, 0.5, smoothstep(0.45, 1.0, fwidth(x)));
+  }
+
+  void main() {
+    float x = vSky.x;
+    float y = vSky.y;
+    float m = uMist;
+
+    // Airy, gently tilted vertical light shafts; softer in snowy cloud mist while keeping silkiness.
+    float s = x + y * (0.07 + 0.10 * x) + uTime * 0.0022;
+    float broad = noise1D(s * 28.0 - uTime * 0.048);
+    float fine = noise1D(s * 94.0 + uTime * 0.028);
+    float shimmer = noise1D(s * 185.0 - uTime * 0.018);
+    float clearRays = 0.50 * broad + 0.35 * fine + 0.15 * shimmer;
+    float mistRays = 0.22 + 0.48 * broad + 0.30 * fine;
+    float rays = mix(clearRays, mistRays, m);
+
+    // Primary ribbon: soft feathered lower edge rising into delicate shafts.
+    float h = y - vBands.x;
+    float baseGlow = exp2(-h * h * mix(1650.0, 760.0, m));
+    float softEdge = exp2(-h * h * mix(5000.0, 1800.0, m)) * (1.0 - 0.55 * m);
+    float shaftDecay = mix(19.5 - 5.8 * rays - 4.8 * vBands.w, 15.0 - 3.6 * rays - 2.6 * vBands.w, m);
+    float shafts = smoothstep(mix(-0.013, -0.026, m), mix(0.025, 0.038, m), h)
+                 * exp2(-max(h, 0.0) * shaftDecay);
+    float curtain = (0.15 * softEdge + 0.23 * baseGlow + shafts * mix(0.24 + 0.40 * rays + 0.26 * vBands.w, 0.26 + 0.34 * rays + 0.18 * vBands.w, m))
+                  * mix(vBands.z, 0.48 + 0.52 * vBands.z, m);
+
+    // Secondary distant veil: softer & slightly offset for quiet sky depth.
+    float d = y - vBands.y;
+    float distantMask = 1.0 - smoothstep(0.18, 0.66, abs(x + 0.14));
+    float distant = smoothstep(mix(-0.030, -0.044, m), mix(0.020, 0.034, m), d)
+                  * exp2(-max(d, 0.0) * mix(15.5, 12.5, m))
+                  * (0.08 + 0.17 * vBands.w) * distantMask;
+
+    float topFade = 1.0 - smoothstep(0.125, 0.215, min(h, d));
+    float fade = vSky.z * topFade;
+
+    // Desaturated glacial teal-green gliding into pale cool blue.
+    vec3 iceMint = mix(vec3(0.17, 0.68, 0.52), vec3(0.22, 0.64, 0.58), m);
+    vec3 coolBlue = mix(vec3(0.15, 0.40, 0.68), vec3(0.20, 0.44, 0.68), m);
+    vec3 upperBlue = vec3(0.13, 0.27, 0.50);
+    vec3 tint = mix(iceMint, coolBlue, smoothstep(-0.005, 0.072, h));
+    tint = mix(tint, upperBlue, smoothstep(0.068, 0.165, h));
+
+    float intensity = curtain + distant;
+    vec3 col = mix(tint, coolBlue, distant / max(intensity, 0.001));
+
+    // Subtle screen-space dither prevents 8-bit banding in dark-sky gradients.
+    float rawAlpha = mix(0.39, 0.30, m) * uStrength * fade * intensity;
+    float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+    float alpha = rawAlpha > 0.0015 ? max(0.0, rawAlpha + dither) : 0.0;
+    gl_FragColor = vec4(col, alpha);
+    #include <colorspace_fragment>
+  }
+`;
+
+export function createStage(container, quality, { aurora: auroraEnabled = true } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false });
   const ratio = () => Math.min(quality.pixelRatio, Math.sqrt(quality.pixelBudget / (innerWidth * innerHeight)));
   renderer.setPixelRatio(ratio());
@@ -204,6 +308,27 @@ export function createStage(container, quality) {
   sky.renderOrder = 100;
   sky.frustumCulled = false;
   scene.add(sky);
+
+  const aurora = auroraEnabled ? new THREE.Mesh(
+    new THREE.PlaneGeometry(1.75, 1, 144, 1),
+    new THREE.ShaderMaterial({
+      name: 'sky-aurora',
+      uniforms: { uTime: { value: 0 }, uStrength: { value: 0 }, uMist: { value: 0 } },
+      vertexShader: AURORA_VERTEX,
+      fragmentShader: AURORA_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  ) : null;
+  if (aurora) {
+    aurora.name = 'sky-aurora';
+    aurora.frustumCulled = false;
+    aurora.renderOrder = -1;
+    aurora.visible = false;
+    scene.add(aurora);
+  }
+  let auroraWarmup = false;
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
   scene.add(hemi);
@@ -283,9 +408,31 @@ export function createStage(container, quality) {
     if (Math.abs(camera.far - far) > 0.5) { camera.far = far; camera.updateProjectionMatrix(); }
   }
 
+  function auroraTargets() {
+    if (submerged) return [0, 0];
+    const nightGate = THREE.MathUtils.smoothstep(now.night, 0.72, 0.98);
+    const veil = THREE.MathUtils.clamp(now.veil, 0, 1);
+    const hazeClear = THREE.MathUtils.smoothstep(now.far, 95, 165);
+    const clearStrength = (1 - THREE.MathUtils.smoothstep(veil, 0.15, 0.72)) * hazeClear;
+    const snowOn = weather.snow > 0.25 && weather.rain < 0.2 && weather.storm < 0.2;
+    const strength = nightGate * (snowOn ? Math.max(clearStrength, 0.74) : clearStrength);
+    const mist = snowOn ? 0.80 : THREE.MathUtils.smoothstep(veil, 0.12, 0.75) * 0.65;
+    return [strength, mist];
+  }
+
   function update(dt) {
     const shift = sky.material.uniforms.uCloudShift.value;
     if (!still.matches) { shift.addScaledVector(drift, (1.2 + 6 * weather.wind) * dt); shift.set(shift.x % 1024, shift.y % 1024); }
+    if (aurora) {
+      const step = Math.min(Math.max(dt, 0), 0.05);
+      const [targetStrength, targetMist] = auroraTargets();
+      const ak = 1 - Math.exp(-step * 1.8);
+      const au = aurora.material.uniforms;
+      au.uStrength.value += (targetStrength - au.uStrength.value) * ak;
+      au.uMist.value += (targetMist - au.uMist.value) * ak;
+      aurora.visible = auroraWarmup || au.uStrength.value > 0.01;
+      if (aurora.visible && !still.matches) au.uTime.value += step;
+    }
     if (!settling) return;
     const k = 1 - Math.exp(-dt / 0.7);
     let left = 0;
@@ -302,6 +449,16 @@ export function createStage(container, quality) {
     for (const key of COLORS) now[key].copy(goal[key]);
     for (const key in AMOUNTS) now[key] = goal[key];
     settling = false; apply();
+    if (aurora) {
+      const [strength, mist] = auroraTargets();
+      aurora.material.uniforms.uStrength.value = strength;
+      aurora.material.uniforms.uMist.value = mist;
+      aurora.visible = auroraWarmup || strength > 0.01;
+    }
+  }
+  function warmup(on) {
+    auroraWarmup = !!on;
+    if (aurora) aurora.visible = auroraWarmup || aurora.material.uniforms.uStrength.value > 0.01;
   }
 
   function setMood(name, lights = practicalLights) {
@@ -368,7 +525,7 @@ export function createStage(container, quality) {
   }
 
   return {
-    renderer, scene, camera, sun, hemi, sky, quality, setMood, setWeather, setLightning, setClearance, setSubmerged, update, settle,
+    renderer, scene, camera, sun, hemi, sky, aurora, quality, setMood, setWeather, setLightning, setClearance, setSubmerged, update, settle, warmup,
     getMood: () => mood, getMoodName: () => moodName, resize, render, setPixelRatio,
     // How much of the sun the cloud hides now, and the fog colour being headed for.
     get veil() { return now.veil; }, get fogTarget() { return goal.fog; },
