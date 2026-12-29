@@ -53,14 +53,20 @@ Homecraft 内置插件系统，标准插件独立安装于 `world/plugins/<id>/`
 <a id="community"></a>
 ## 欢迎交流
 
-<p align="center">
-  <img src="https://terryhu.cn/share/wechat-group.webp" width="210" alt="Homecraft 俱乐部">
-  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="https://x.com/terrencehu7"><img src="docs/images/x-qr.webp" width="190" alt="X @terrencehu7"></a>
-</p>
-<p align="center">
-  微信群：Homecraft 俱乐部 · X：<a href="https://x.com/terrencehu7">@terrencehu7</a>
-</p>
+<table>
+  <thead>
+    <tr>
+      <th width="420" align="center">Homecraft 俱乐部</th>
+      <th width="420" align="center">X (<a href="https://x.com/terrencehu7">@terrencehu7</a>)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" valign="middle"><img src="https://terryhu.cn/share/wechat-group.webp" height="300" alt="Homecraft 俱乐部"></td>
+      <td align="center" valign="middle"><a href="https://x.com/terrencehu7"><img src="docs/images/x-qr.webp" height="200" alt="X @terrencehu7"></a></td>
+    </tr>
+  </tbody>
+</table>
 
 <a id="portal"></a>
 ## 传送门 [🔗 申请收录](https://github.com/terryHu7/homecraft/issues/new/choose)
