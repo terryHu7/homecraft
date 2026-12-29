@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <b>中文</b> · <a href="README.en.md">English</a> · <a href="https://github.com/terryHu7/homecraft-plugins">Homecraft Plugins</a>
+  <b>中文</b> · <a href="README.en.md">English</a> · <a href="#community">微信群</a> · <a href="https://x.com/terrencehu7">X (@terrencehu7)</a> · <a href="https://github.com/terryHu7/homecraft-plugins">Homecraft Plugins</a>
 </p>
 
 ## 个人网站即我的世界
@@ -52,6 +52,13 @@ Terry's Home 完整实现见 [examples/terry-home](examples/terry-home)。
 
 Homecraft 内置插件系统，标准插件独立安装于 `world/plugins/<id>/`，通过 `home.config.js` 启用，不修改核心引擎，兼容后续升级。插件接口文档见 [docs/plugins.md](https://github.com/terryHu7/homecraft/blob/main/docs/plugins.md)。
 
+<a id="community"></a>
+## 欢迎交流
+
+| Homecraft 俱乐部 | X ([@terrencehu7](https://x.com/terrencehu7)) |
+| :---: | :---: |
+| <img src="https://terryhu.cn/share/wechat-group.webp" width="240" alt="Homecraft 俱乐部"> | <a href="https://x.com/terrencehu7"><img src="docs/images/x-qr.webp" width="180" alt="X @terrencehu7"></a> |
+
 <a id="portal"></a>
 ## 传送门 [🔗 申请收录](https://github.com/terryHu7/homecraft/issues/new/choose)
 
@@ -70,12 +77,8 @@ Homecraft 内置插件系统，标准插件独立安装于 `world/plugins/<id>/`
 | <a href="https://home.m.1game.fun:4443/"><img src="docs/images/portal/1game.webp" width="240" alt="1game"></a> | <a href="https://hbljx.github.io/"><img src="docs/images/portal/hbljx.webp" width="240" alt="hbljx"></a> | <a href="https://blog.bwcxbk.com/"><img src="docs/images/portal/bwcxbk.webp" width="240" alt="bwcxbk"></a> |
 | [murphy.red](https://www.murphy.red/world) | [wyc21.com](https://www.wyc21.com/) | [kidsseeghosts.art](https://kidsseeghosts.art/) |
 | <a href="https://www.murphy.red/world"><img src="docs/images/portal/murphy.webp" width="240" alt="murphy"></a> | <a href="https://www.wyc21.com/"><img src="docs/images/portal/wyc21.webp" width="240" alt="wyc21"></a> | <a href="https://kidsseeghosts.art/"><img src="docs/images/portal/kidsseeghosts.webp" width="240" alt="kidsseeghosts"></a> |
-| [cailgainey.us.ci](https://cailgainey.us.ci) | [gdg.nith.ac.in](https://gdg.nith.ac.in/labyrinth/) | [terryhu.cn/grokbot/hangzhou](https://terryhu.cn/grokbot/hangzhou) |
-| <a href="https://cailgainey.us.ci"><img src="docs/images/portal/cailgainey.webp" width="240" alt="cailgainey"></a> | <a href="https://gdg.nith.ac.in/labyrinth/"><img src="docs/images/portal/gdg-nith.webp" width="240" alt="gdg-nith"></a> | <a href="https://terryhu.cn/grokbot/hangzhou"><img src="docs/images/portal/grokbot-hangzhou.webp" width="240" alt="Grok Bot Hangzhou"></a> |
-
-扫码加入 Homecraft 俱乐部:
-
-<p align="center"><img src="https://terryhu.cn/share/wechat-group.webp" width="280" alt="Homecraft 俱乐部"></p>
+| [cailgainey.us.ci](https://cailgainey.us.ci) | [labyrinth-gdg.vercel.app](https://labyrinth-gdg.vercel.app/?3d) | [terryhu.cn/grokbot/hangzhou](https://terryhu.cn/grokbot/hangzhou) |
+| <a href="https://cailgainey.us.ci"><img src="docs/images/portal/cailgainey.webp" width="240" alt="cailgainey"></a> | <a href="https://labyrinth-gdg.vercel.app/?3d"><img src="docs/images/portal/gdg-nith.webp" width="240" alt="gdg-nith"></a> | <a href="https://terryhu.cn/grokbot/hangzhou"><img src="docs/images/portal/grokbot-hangzhou.webp" width="240" alt="Grok Bot Hangzhou"></a> |
 
 ## 微信赞赏码
 
