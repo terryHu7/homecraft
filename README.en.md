@@ -46,8 +46,6 @@ Run `python3 tools/serve.py` to start the site. The project includes a starter t
 
 The full source of Terry's Home is in [examples/terry-home](examples/terry-home).
 
-For future updates, see the [update guide](engine/UPDATING.md).
-
 ## Plugin System [🔗 Homecraft Plugins](https://github.com/terryHu7/homecraft-plugins)
 
 Homecraft includes a built-in plugin system. Standard plugins are installed separately in `world/plugins/<id>/` and enabled through `home.config.js`, so the core engine can be upgraded independently. See [docs/plugins.md](https://github.com/terryHu7/homecraft/blob/main/docs/plugins.md) for the plugin API.

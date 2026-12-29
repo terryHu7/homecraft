@@ -46,8 +46,6 @@
 
 Terry's Home 完整实现见 [examples/terry-home](examples/terry-home)。
 
-后续更新见[更新指引](engine/UPDATING.md)。
-
 ## 插件系统 [🔗 Homecraft Plugins](https://github.com/terryHu7/homecraft-plugins)
 
 Homecraft 内置插件系统，标准插件独立安装于 `world/plugins/<id>/`，通过 `home.config.js` 启用，不修改核心引擎，兼容后续升级。插件接口文档见 [docs/plugins.md](https://github.com/terryHu7/homecraft/blob/main/docs/plugins.md)。
@@ -55,9 +53,14 @@ Homecraft 内置插件系统，标准插件独立安装于 `world/plugins/<id>/`
 <a id="community"></a>
 ## 欢迎交流
 
-| Homecraft 俱乐部 | X ([@terrencehu7](https://x.com/terrencehu7)) |
-| :---: | :---: |
-| <img src="https://terryhu.cn/share/wechat-group.webp" width="240" alt="Homecraft 俱乐部"> | <a href="https://x.com/terrencehu7"><img src="docs/images/x-qr.webp" width="180" alt="X @terrencehu7"></a> |
+<p align="center">
+  <img src="https://terryhu.cn/share/wechat-group.webp" width="210" alt="Homecraft 俱乐部">
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://x.com/terrencehu7"><img src="docs/images/x-qr.webp" width="190" alt="X @terrencehu7"></a>
+</p>
+<p align="center">
+  微信群：Homecraft 俱乐部 · X：<a href="https://x.com/terrencehu7">@terrencehu7</a>
+</p>
 
 <a id="portal"></a>
 ## 传送门 [🔗 申请收录](https://github.com/terryHu7/homecraft/issues/new/choose)
