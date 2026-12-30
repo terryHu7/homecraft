@@ -1,0 +1,17 @@
+{
+  "name": {
+    "zh": "Antigravity 杭州开发者大会",
+    "en": "Antigravity Hangzhou Meetup"
+  },
+  "url": "https://terryhu.cn/antigravity/hangzhou",
+  "owner": "Terry",
+  "lang": [
+    "zh",
+    "en"
+  ],
+  "intro": "Antigravity Hangzhou Meetup (Dec 27, 2026) — explore the 3D venue at PrimVerse EcoHub 4F and revisit the talks.",
+  "logo": "https://terryhu.cn/antigravity/hangzhou/assets/mark.png",
+  "preview": "https://terryhu.cn/antigravity/hangzhou/assets/og.jpg?v=2",
+  "homecraft": true,
+  "added": "2026-12-30"
+}
