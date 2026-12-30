@@ -302,8 +302,17 @@ export function createPool({ stage, world, shelter, quality }) {
     defines: { RIPPLES, STEPS: quality.mobile ? 9 : 11, LAYERS: quality.mobile ? 1 : 2 },
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
   });
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(POOL.x1 - POOL.x0, POOL.z1 - POOL.z0), material);
-  water.name = 'pool-water'; water.rotation.x = -Math.PI / 2; water.position.copy(CENTRE);
+  const water = POOL.ellipse
+    // 椭圆湖：一块圆形盘按 rx/rz 拉伸成椭圆，正好盖住湖面，不留方形边。
+    ? new THREE.Mesh(new THREE.CircleGeometry(1, 72), material)
+    : new THREE.Mesh(new THREE.PlaneGeometry(POOL.x1 - POOL.x0, POOL.z1 - POOL.z0), material);
+  water.name = 'pool-water'; water.rotation.x = -Math.PI / 2;
+  if (POOL.ellipse) {
+    water.scale.set(POOL.ellipse.rx, POOL.ellipse.rz, 1);
+    water.position.set(POOL.ellipse.x, WATER, POOL.ellipse.z);
+  } else {
+    water.position.copy(CENTRE);
+  }
   // After the glass, before the rain, which a surface seen from below hides.
   water.renderOrder = 3;
 

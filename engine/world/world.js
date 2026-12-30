@@ -30,7 +30,7 @@ export function createWorld(stage, quality, plugins = null) {
   plugins?.runBuild({ grid, layer: tiles.layer, materials, stage, quality, scene, built });
   const {
     batches = {}, planes = [], obstacles = [], lights: allLights = [], bakes = [], hotspots = [], animated = {}, surfaces = {},
-    forest = null, sites = [], sitesAfter = [], seaHole = L.POOL || null, named = {},
+    forest = null, sites = [], sitesAfter = [], seaHole = L.POOL && !L.POOL.hidden ? L.POOL : null, named = {},
   } = built;
 
   const groups = {};
