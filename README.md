@@ -88,6 +88,8 @@ Homecraft 内置插件系统，标准插件独立安装于 `world/plugins/<id>/`
 | <a href="https://www.murphy.red/world"><img src="docs/images/portal/murphy.webp" width="240" alt="murphy"></a> | <a href="https://www.wyc21.com/"><img src="docs/images/portal/wyc21.webp" width="240" alt="wyc21"></a> | <a href="https://kidsseeghosts.art/"><img src="docs/images/portal/kidsseeghosts.webp" width="240" alt="kidsseeghosts"></a> |
 | [cailgainey.us.ci](https://cailgainey.us.ci) | [labyrinth-gdg.vercel.app](https://labyrinth-gdg.vercel.app/?3d) | [terryhu.cn/grokbot/hangzhou](https://terryhu.cn/grokbot/hangzhou) |
 | <a href="https://cailgainey.us.ci"><img src="docs/images/portal/cailgainey.webp" width="240" alt="cailgainey"></a> | <a href="https://labyrinth-gdg.vercel.app/?3d"><img src="docs/images/portal/gdg-nith.webp" width="240" alt="gdg-nith"></a> | <a href="https://terryhu.cn/grokbot/hangzhou"><img src="docs/images/portal/grokbot-hangzhou.webp" width="240" alt="Grok Bot Hangzhou"></a> |
+| [terryhu.cn/antigravity/hangzhou](https://terryhu.cn/antigravity/hangzhou) | | |
+| <a href="https://terryhu.cn/antigravity/hangzhou"><img src="docs/images/portal/antigravity-hangzhou.webp" width="240" alt="Antigravity Hangzhou"></a> | | |
 
 ## 微信赞赏码
 
